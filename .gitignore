@@ -8,8 +8,9 @@ build/
 *.jks
 .env*
 
-# Large on-device GGUF model weights
+# Large on-device GGUF model weights & prebuilt native binaries
 *.gguf
+third_party/
 
 # macOS / Editor metadata
 .DS_Store

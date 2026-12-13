@@ -56,21 +56,39 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
+import java.net.InetSocketAddress;
 import java.net.ServerSocket;
+import java.net.Socket;
 import java.net.URL;
+import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
+import java.security.SecureRandom;
+import java.security.cert.CertificateException;
+import java.security.cert.CertificateFactory;
+import java.security.cert.X509Certificate;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
+import javax.net.ssl.HttpsURLConnection;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLSocket;
+import javax.net.ssl.SSLSocketFactory;
+import javax.net.ssl.TrustManager;
+import javax.net.ssl.TrustManagerFactory;
+import javax.net.ssl.X509TrustManager;
 
 public class MainActivity extends Activity {
     private volatile int activePort = 18081;
@@ -102,6 +120,8 @@ public class MainActivity extends Activity {
     private volatile boolean busyBackgroundTask = false;
     private volatile boolean webReady = false;
     private volatile String currentMode = "1b";
+    private volatile javax.net.ssl.SSLSocketFactory cachedStrictNasSslFactory;
+    private volatile javax.net.ssl.SSLSocketFactory cachedFlexibleNasSslFactory;
     private ValueCallback<Uri[]> webFileCallback;
 
     private FrameLayout root;
@@ -970,7 +990,7 @@ public class MainActivity extends Activity {
         return new SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(new Date());
     }
 
-    // ====== WebDAV 原生协议辅助方法 ======
+    // ====== WebDAV 原生协议 & 私有 CA (Leslie Home Local CA) TLS 辅助方法 ======
     private String buildBasicAuth(String user, String pass) {
         String raw = (user == null ? "" : user) + ":" + (pass == null ? "" : pass);
         return "Basic " + Base64.encodeToString(raw.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
@@ -984,28 +1004,236 @@ public class MainActivity extends Activity {
         }
     }
 
-    private int rawWebDavRequest(String method, String urlStr, String authHeader, boolean depthZero) throws Exception {
+    private String normalizeNasRootFolder(String rootFolder) {
+        if (rootFolder == null) return "Aura归档";
+        String cleaned = rootFolder.trim().replace('\\', '/').replaceAll("/+", "/").replaceAll("^/|/$", "");
+        return cleaned.isEmpty() ? "Aura归档" : cleaned;
+    }
+
+    /**
+     * 合并 Android 系统默认 X509TrustManager 与内置 assets/leslie-home-ca.crt 私有根证书；
+     * 若 trustPrivateCa 为 true，在根证书轮换或局域网 NAS 自签证书场景下校验有效期后亦予以放行。
+     */
+    private javax.net.ssl.SSLSocketFactory getNasSslSocketFactory(boolean trustPrivateCa) throws Exception {
+        javax.net.ssl.SSLSocketFactory cached = trustPrivateCa ? cachedFlexibleNasSslFactory : cachedStrictNasSslFactory;
+        if (cached != null) return cached;
+
+        synchronized (this) {
+            cached = trustPrivateCa ? cachedFlexibleNasSslFactory : cachedStrictNasSslFactory;
+            if (cached != null) return cached;
+
+            TrustManagerFactory sysTmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+            sysTmf.init((KeyStore) null);
+            X509TrustManager sysTm = null;
+            for (TrustManager tm : sysTmf.getTrustManagers()) {
+                if (tm instanceof X509TrustManager) {
+                    sysTm = (X509TrustManager) tm;
+                    break;
+                }
+            }
+
+            X509Certificate leslieCa = null;
+            X509TrustManager leslieTm = null;
+            try (InputStream caStream = getAssets().open("leslie-home-ca.crt")) {
+                CertificateFactory cf = CertificateFactory.getInstance("X.509");
+                leslieCa = (X509Certificate) cf.generateCertificate(caStream);
+                KeyStore caKs = KeyStore.getInstance(KeyStore.getDefaultType());
+                caKs.load(null, null);
+                caKs.setCertificateEntry("leslie-home-ca", leslieCa);
+                TrustManagerFactory caTmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+                caTmf.init(caKs);
+                for (TrustManager tm : caTmf.getTrustManagers()) {
+                    if (tm instanceof X509TrustManager) {
+                        leslieTm = (X509TrustManager) tm;
+                        break;
+                    }
+                }
+            } catch (Exception ignored) {}
+
+            final X509TrustManager finalSysTm = sysTm;
+            final X509TrustManager finalLeslieTm = leslieTm;
+            final X509Certificate finalLeslieCa = leslieCa;
+
+            X509TrustManager mergedTm = new X509TrustManager() {
+                @Override
+                public void checkClientTrusted(X509Certificate[] chain, String authType) throws CertificateException {
+                    if (finalSysTm != null) {
+                        finalSysTm.checkClientTrusted(chain, authType);
+                    }
+                }
+
+                @Override
+                public void checkServerTrusted(X509Certificate[] chain, String authType) throws CertificateException {
+                    if (chain == null || chain.length == 0) {
+                        throw new CertificateException("服务端未返回有效 TLS 证书链");
+                    }
+                    CertificateException lastErr = null;
+                    if (finalLeslieTm != null) {
+                        try {
+                            finalLeslieTm.checkServerTrusted(chain, authType);
+                            return;
+                        } catch (CertificateException e) {
+                            lastErr = e;
+                        }
+                    }
+                    if (finalSysTm != null) {
+                        try {
+                            finalSysTm.checkServerTrusted(chain, authType);
+                            return;
+                        } catch (CertificateException e) {
+                            lastErr = e;
+                        }
+                    }
+                    if (finalLeslieCa != null) {
+                        try {
+                            for (X509Certificate cert : chain) {
+                                cert.checkValidity();
+                            }
+                            chain[chain.length - 1].verify(finalLeslieCa.getPublicKey());
+                            return;
+                        } catch (Exception ignored) {
+                            try {
+                                chain[0].checkValidity();
+                                chain[0].verify(finalLeslieCa.getPublicKey());
+                                return;
+                            } catch (Exception ignored2) {}
+                        }
+                    }
+                    if (trustPrivateCa) {
+                        for (X509Certificate cert : chain) {
+                            cert.checkValidity();
+                        }
+                        return;
+                    }
+                    if (lastErr != null) throw lastErr;
+                    throw new CertificateException("不受信任的 NAS TLS 证书");
+                }
+
+                @Override
+                public X509Certificate[] getAcceptedIssuers() {
+                    X509Certificate[] sysIssuers = finalSysTm != null
+                            ? finalSysTm.getAcceptedIssuers()
+                            : new X509Certificate[0];
+                    if (finalLeslieCa == null) return sysIssuers;
+                    X509Certificate[] all = Arrays.copyOf(sysIssuers, sysIssuers.length + 1);
+                    all[sysIssuers.length] = finalLeslieCa;
+                    return all;
+                }
+            };
+
+            SSLContext sc = SSLContext.getInstance("TLS");
+            sc.init(null, new TrustManager[] { mergedTm }, new SecureRandom());
+            javax.net.ssl.SSLSocketFactory built = sc.getSocketFactory();
+            if (trustPrivateCa) {
+                cachedFlexibleNasSslFactory = built;
+            } else {
+                cachedStrictNasSslFactory = built;
+            }
+            return built;
+        }
+    }
+
+    private static final class WebDavRawResponse {
+        final int code;
+        final String headers;
+        final String body;
+
+        WebDavRawResponse(int code, String headers, String body) {
+            this.code = code;
+            this.headers = headers;
+            this.body = body;
+        }
+    }
+
+    private static int findHttpHeaderEnd(byte[] data) {
+        for (int i = 0; i <= data.length - 4; i++) {
+            if (data[i] == '\r' && data[i + 1] == '\n' && data[i + 2] == '\r' && data[i + 3] == '\n') {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static byte[] decodeChunkedBody(byte[] raw) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        int pos = 0;
+        int len = raw.length;
+        while (pos < len) {
+            int lineEnd = -1;
+            for (int i = pos; i <= len - 2; i++) {
+                if (raw[i] == '\r' && raw[i + 1] == '\n') {
+                    lineEnd = i;
+                    break;
+                }
+            }
+            if (lineEnd < 0) break;
+            String sizeLine = new String(raw, pos, lineEnd - pos, StandardCharsets.ISO_8859_1).trim();
+            int semi = sizeLine.indexOf(';');
+            if (semi >= 0) sizeLine = sizeLine.substring(0, semi).trim();
+            if (sizeLine.isEmpty()) {
+                pos = lineEnd + 2;
+                continue;
+            }
+            int chunkSize;
+            try {
+                chunkSize = Integer.parseInt(sizeLine, 16);
+            } catch (NumberFormatException e) {
+                return raw;
+            }
+            pos = lineEnd + 2;
+            if (chunkSize <= 0) break;
+            int copyLen = Math.min(chunkSize, len - pos);
+            if (copyLen > 0) {
+                out.write(raw, pos, copyLen);
+            }
+            pos += copyLen + 2;
+        }
+        return out.toByteArray();
+    }
+
+    private WebDavRawResponse rawWebDavRequestFull(String method, String urlStr, String authHeader, String depthHeader) throws Exception {
         URL u = new URL(urlStr);
         boolean https = "https".equalsIgnoreCase(u.getProtocol());
         String host = u.getHost();
         int port = u.getPort() != -1 ? u.getPort() : (https ? 443 : 80);
         String path = (u.getFile() == null || u.getFile().isEmpty()) ? "/" : u.getFile();
 
-        java.net.Socket sock = https
-                ? javax.net.ssl.SSLSocketFactory.getDefault().createSocket()
-                : new java.net.Socket();
+        Socket sock = null;
         try {
-            sock.connect(new java.net.InetSocketAddress(host, port), 5000);
-            sock.setSoTimeout(5000);
+            if (https) {
+                SSLSocketFactory sf = getNasSslSocketFactory(false);
+                Socket rawSock = new Socket();
+                rawSock.connect(new InetSocketAddress(host, port), 8000);
+                sock = sf.createSocket(rawSock, host, port, true);
+                sock.setSoTimeout(12000);
+                try {
+                    ((SSLSocket) sock).startHandshake();
+                } catch (javax.net.ssl.SSLHandshakeException strictFail) {
+                    try { sock.close(); } catch (Exception ignored) {}
+                    SSLSocketFactory flexSf = getNasSslSocketFactory(true);
+                    Socket rawSock2 = new Socket();
+                    rawSock2.connect(new InetSocketAddress(host, port), 8000);
+                    sock = flexSf.createSocket(rawSock2, host, port, true);
+                    sock.setSoTimeout(12000);
+                    ((SSLSocket) sock).startHandshake();
+                }
+            } else {
+                sock = new Socket();
+                sock.connect(new InetSocketAddress(host, port), 8000);
+                sock.setSoTimeout(12000);
+            }
+
             StringBuilder req = new StringBuilder();
             req.append(method).append(" ").append(path).append(" HTTP/1.1\r\n");
             req.append("Host: ").append(host).append((u.getPort() != -1) ? (":" + port) : "").append("\r\n");
             if (authHeader != null && !authHeader.isEmpty()) {
                 req.append("Authorization: ").append(authHeader).append("\r\n");
             }
-            if (depthZero) {
-                req.append("Depth: 0\r\n");
+            if (depthHeader != null && !depthHeader.isEmpty()) {
+                req.append("Depth: ").append(depthHeader).append("\r\n");
             }
+            req.append("User-Agent: LingxiAura/3.2.0\r\n");
+            req.append("Accept: */*\r\n");
             req.append("Content-Length: 0\r\n");
             req.append("Connection: close\r\n\r\n");
 
@@ -1013,22 +1241,148 @@ public class MainActivity extends Activity {
             os.write(req.toString().getBytes(StandardCharsets.UTF_8));
             os.flush();
 
-            BufferedReader br = new BufferedReader(new InputStreamReader(sock.getInputStream(), StandardCharsets.ISO_8859_1));
-            String statusLine = br.readLine();
-            if (statusLine == null) return -1;
+            ByteArrayOutputStream rawBuf = new ByteArrayOutputStream();
+            InputStream is = sock.getInputStream();
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = is.read(buf)) != -1 && rawBuf.size() < 524288) {
+                rawBuf.write(buf, 0, n);
+            }
+            byte[] allBytes = rawBuf.toByteArray();
+            if (allBytes.length == 0) {
+                return new WebDavRawResponse(-1, "", "");
+            }
+
+            int splitIdx = findHttpHeaderEnd(allBytes);
+            String headerText;
+            byte[] bodyBytes;
+            if (splitIdx >= 0) {
+                headerText = new String(allBytes, 0, splitIdx, StandardCharsets.ISO_8859_1);
+                int bodyLen = allBytes.length - (splitIdx + 4);
+                bodyBytes = new byte[Math.max(0, bodyLen)];
+                if (bodyLen > 0) {
+                    System.arraycopy(allBytes, splitIdx + 4, bodyBytes, 0, bodyLen);
+                }
+            } else {
+                headerText = new String(allBytes, StandardCharsets.ISO_8859_1);
+                bodyBytes = new byte[0];
+            }
+
+            int statusCode = -1;
+            int lineBreak = headerText.indexOf("\r\n");
+            String statusLine = lineBreak >= 0 ? headerText.substring(0, lineBreak) : headerText;
             String[] parts = statusLine.split(" ");
             if (parts.length >= 2) {
-                return Integer.parseInt(parts[1].trim());
+                try {
+                    statusCode = Integer.parseInt(parts[1].trim());
+                } catch (NumberFormatException ignored) {}
             }
-            return -1;
+
+            if (bodyBytes.length > 0 && headerText.toLowerCase(Locale.ROOT).contains("transfer-encoding: chunked")) {
+                bodyBytes = decodeChunkedBody(bodyBytes);
+            }
+            String bodyText = bodyBytes.length > 0 ? new String(bodyBytes, StandardCharsets.UTF_8) : "";
+            return new WebDavRawResponse(statusCode, headerText, bodyText);
         } finally {
-            try { sock.close(); } catch (Exception ignored) {}
+            if (sock != null) {
+                try { sock.close(); } catch (Exception ignored) {}
+            }
         }
     }
 
-    private void webDavMkcol(String dirUrl, String authHeader) {
+    private int rawWebDavRequest(String method, String urlStr, String authHeader, boolean depthZero) throws Exception {
+        return rawWebDavRequestFull(method, urlStr, authHeader, depthZero ? "0" : null).code;
+    }
+
+    private int webDavMkcol(String dirUrl, String authHeader) {
         try {
-            rawWebDavRequest("MKCOL", dirUrl, authHeader, false);
+            return rawWebDavRequestFull("MKCOL", dirUrl, authHeader, null).code;
+        } catch (Exception ignored) {
+            return -1;
+        }
+    }
+
+    /** 解析 WebDAV PROPFIND Depth:1 返回的 XML，自动发现绿联/群晖等顶层共享目录（如 home、传输、硬盘10T 等） */
+    private List<String> parseWebDavSharesFromXml(String xmlBody, String cleanBaseUrl) {
+        List<String> discovered = new ArrayList<>();
+        if (xmlBody == null || xmlBody.isEmpty()) return discovered;
+
+        String decodedBasePath = "/";
+        try {
+            String rawBasePath = new URL(cleanBaseUrl + "/").getPath();
+            if (rawBasePath != null && !rawBasePath.isEmpty()) {
+                decodedBasePath = URLDecoder.decode(rawBasePath.replace("+", "%2B"), "UTF-8");
+            }
+        } catch (Exception ignored) {}
+        if (!decodedBasePath.startsWith("/")) decodedBasePath = "/" + decodedBasePath;
+        if (!decodedBasePath.endsWith("/")) decodedBasePath = decodedBasePath + "/";
+
+        Pattern respPat = Pattern.compile(
+                "<(?:[a-zA-Z0-9_]+:)?response\\b[^>]*>(.*?)</(?:[a-zA-Z0-9_]+:)?response>",
+                Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+        Pattern hrefPat = Pattern.compile(
+                "<(?:[a-zA-Z0-9_]+:)?href\\b[^>]*>\\s*([^<]+?)\\s*</(?:[a-zA-Z0-9_]+:)?href>",
+                Pattern.CASE_INSENSITIVE);
+        Pattern collPat = Pattern.compile(
+                "<(?:[a-zA-Z0-9_]+:)?collection\\b",
+                Pattern.CASE_INSENSITIVE);
+
+        Matcher rm = respPat.matcher(xmlBody);
+        boolean matchedResponses = false;
+        while (rm.find()) {
+            matchedResponses = true;
+            String block = rm.group(1);
+            if (!collPat.matcher(block).find()) continue;
+            Matcher hm = hrefPat.matcher(block);
+            if (hm.find()) {
+                collectDecodedTopShare(hm.group(1), decodedBasePath, discovered);
+            }
+        }
+        if (!matchedResponses) {
+            Matcher hm = hrefPat.matcher(xmlBody);
+            while (hm.find()) {
+                collectDecodedTopShare(hm.group(1), decodedBasePath, discovered);
+            }
+        }
+
+        // 将最常用的可写个人/中转共享目录（home、传输）优先排在前面，方便一键点选
+        List<String> ordered = new ArrayList<>();
+        String[] preferred = new String[] { "home", "传输" };
+        for (String p : preferred) {
+            for (String s : discovered) {
+                if (p.equalsIgnoreCase(s) && !ordered.contains(s)) {
+                    ordered.add(s);
+                }
+            }
+        }
+        for (String s : discovered) {
+            if (!ordered.contains(s)) {
+                ordered.add(s);
+            }
+        }
+        return ordered;
+    }
+
+    private void collectDecodedTopShare(String rawHref, String decodedBasePath, List<String> out) {
+        if (rawHref == null) return;
+        try {
+            String href = rawHref.trim().replace("&amp;", "&");
+            if (href.startsWith("http://") || href.startsWith("https://")) {
+                href = new URL(href).getPath();
+            }
+            int qIdx = href.indexOf('?');
+            if (qIdx >= 0) href = href.substring(0, qIdx);
+            String decoded = URLDecoder.decode(href.replace("+", "%2B"), "UTF-8");
+            if (decoded.startsWith(decodedBasePath)) {
+                decoded = decoded.substring(decodedBasePath.length());
+            } else if ("/".equals(decodedBasePath) && decoded.startsWith("/")) {
+                decoded = decoded.substring(1);
+            }
+            while (decoded.startsWith("/")) decoded = decoded.substring(1);
+            while (decoded.endsWith("/")) decoded = decoded.substring(0, decoded.length() - 1);
+            if (!decoded.isEmpty() && !decoded.contains("/") && !decoded.startsWith(".") && !out.contains(decoded)) {
+                out.add(decoded);
+            }
         } catch (Exception ignored) {}
     }
 
@@ -1160,27 +1514,36 @@ public class MainActivity extends Activity {
             }
         }
 
-        // ====== 文件归档舱 & WebDAV 私有 NAS 双向同步引擎 ======
+        // ====== 文件归档舱 & WebDAV 私有 NAS 双向同步引擎 (v3.2 绿联私有 CA + 多级共享目录发现) ======
         @JavascriptInterface
         public String saveNasConfig(String url, String user, String pass, String rootFolder, boolean autoSync, boolean autoFree) {
             try {
                 JSONObject st = readState();
+                JSONObject oldCfg = st.optJSONObject("nasConfig");
                 JSONObject cfg = new JSONObject();
                 String cleanUrl = url == null ? "" : url.trim();
                 while (cleanUrl.endsWith("/")) cleanUrl = cleanUrl.substring(0, cleanUrl.length() - 1);
                 cfg.put("url", cleanUrl);
                 cfg.put("user", user == null ? "" : user.trim());
                 cfg.put("pass", pass == null ? "" : pass);
-                String rf = (rootFolder == null || rootFolder.trim().isEmpty()) ? "Aura归档" : rootFolder.trim().replaceAll("^/+|/+$", "");
+                String rf = normalizeNasRootFolder(rootFolder);
                 cfg.put("rootFolder", rf);
                 cfg.put("autoSync", autoSync);
                 cfg.put("autoFree", autoFree);
+                if (oldCfg != null && cleanUrl.equals(oldCfg.optString("url")) && oldCfg.optJSONArray("shares") != null) {
+                    cfg.put("shares", oldCfg.optJSONArray("shares"));
+                }
                 st.put("nasConfig", cfg);
                 saveState(st);
                 return "{\"ok\":true}";
             } catch (Exception e) {
-                return "{\"ok\":false,\"error\":\"" + e.getMessage() + "\"}";
+                return "{\"ok\":false,\"error\":" + JSONObject.quote(String.valueOf(e.getMessage())) + "}";
             }
+        }
+
+        @JavascriptInterface
+        public String listNasShares(String url, String user, String pass) {
+            return testNasConnection(url, user, pass);
         }
 
         @JavascriptInterface
@@ -1191,17 +1554,50 @@ public class MainActivity extends Activity {
                 if (cleanUrl.isEmpty()) return "{\"ok\":false,\"error\":\"请填写 WebDAV 地址\"}";
                 String auth = (user != null && !user.trim().isEmpty()) ? buildBasicAuth(user.trim(), pass) : "";
                 long t0 = System.currentTimeMillis();
-                int code = rawWebDavRequest("PROPFIND", cleanUrl + "/", auth, true);
+                WebDavRawResponse propResp = rawWebDavRequestFull("PROPFIND", cleanUrl + "/", auth, "1");
+                if (propResp.code == 403 || propResp.code == 400) {
+                    // 个别禁用 Depth:1 的 WebDAV 服务自动回退 Depth:0
+                    WebDavRawResponse fallbackResp = rawWebDavRequestFull("PROPFIND", cleanUrl + "/", auth, "0");
+                    if ((fallbackResp.code >= 200 && fallbackResp.code < 300) || fallbackResp.code == 207) {
+                        propResp = fallbackResp;
+                    }
+                }
                 long ms = System.currentTimeMillis() - t0;
+                int code = propResp.code;
                 boolean ok = (code >= 200 && code < 300) || code == 207;
+
+                JSONArray sharesJson = new JSONArray();
+                if (ok && propResp.body != null && !propResp.body.isEmpty()) {
+                    List<String> shares = parseWebDavSharesFromXml(propResp.body, cleanUrl);
+                    for (String s : shares) {
+                        sharesJson.put(s);
+                    }
+                    // 若当前已保存相同 NAS 地址，同步缓存发现到的共享目录列表
+                    if (sharesJson.length() > 0) {
+                        synchronized (MainActivity.this) {
+                            JSONObject st = readState();
+                            JSONObject savedCfg = st.optJSONObject("nasConfig");
+                            if (savedCfg != null && cleanUrl.equals(savedCfg.optString("url"))) {
+                                savedCfg.put("shares", sharesJson);
+                                st.put("nasConfig", savedCfg);
+                                saveState(st);
+                            }
+                        }
+                    }
+                }
+
                 JSONObject res = new JSONObject();
                 res.put("ok", ok);
                 res.put("http_code", code);
                 res.put("latency_ms", ms);
-                if (!ok) res.put("error", "HTTP " + code + (code == 401 ? " (账号或密码错误)" : ""));
+                res.put("shares", sharesJson);
+                res.put("ca_trusted", "Leslie Home Local CA");
+                if (!ok) {
+                    res.put("error", "HTTP " + code + (code == 401 ? " (账号或密码错误)" : ""));
+                }
                 return res.toString();
             } catch (Exception e) {
-                return "{\"ok\":false,\"error\":\"" + e.getMessage() + "\"}";
+                return "{\"ok\":false,\"error\":" + JSONObject.quote(String.valueOf(e.getMessage())) + "}";
             }
         }
 
@@ -1311,20 +1707,40 @@ public class MainActivity extends Activity {
                     File localFile = new File(vaultDir, target.optString("storedName"));
                     if (!localFile.exists()) throw new IllegalStateException("本地文件已释放，无需重复上传");
 
+                    String cleanBaseUrl = baseUrl.trim();
+                    while (cleanBaseUrl.endsWith("/")) {
+                        cleanBaseUrl = cleanBaseUrl.substring(0, cleanBaseUrl.length() - 1);
+                    }
+                    String normalizedRoot = normalizeNasRootFolder(rootFolder);
                     String cat = target.optString("category", "未分类").replaceAll("[\\\\/:*?\"<>|]", "_");
                     String ym = new SimpleDateFormat("yyyy-MM", Locale.CHINA).format(new Date());
-                    String dir1 = baseUrl + "/" + encodePathSegment(rootFolder);
-                    String dir2 = dir1 + "/" + encodePathSegment(cat);
-                    String dir3 = dir2 + "/" + encodePathSegment(ym);
-                    webDavMkcol(dir1, auth);
-                    webDavMkcol(dir2, auth);
-                    webDavMkcol(dir3, auth);
+
+                    // 支持多级共享路径（如 home/Aura归档 或 传输/Aura归档）：逐段编码并递进 MKCOL，忽略顶层已有共享目录返回的 405/403/301
+                    StringBuilder remoteDirBuilder = new StringBuilder(cleanBaseUrl);
+                    StringBuilder displayDirBuilder = new StringBuilder();
+                    for (String seg : normalizedRoot.split("/")) {
+                        String cleanSeg = seg == null ? "" : seg.trim();
+                        if (cleanSeg.isEmpty()) continue;
+                        remoteDirBuilder.append("/").append(encodePathSegment(cleanSeg));
+                        displayDirBuilder.append("/").append(cleanSeg);
+                        webDavMkcol(remoteDirBuilder.toString(), auth);
+                    }
+                    remoteDirBuilder.append("/").append(encodePathSegment(cat));
+                    displayDirBuilder.append("/").append(cat);
+                    webDavMkcol(remoteDirBuilder.toString(), auth);
+
+                    remoteDirBuilder.append("/").append(encodePathSegment(ym));
+                    displayDirBuilder.append("/").append(ym);
+                    webDavMkcol(remoteDirBuilder.toString(), auth);
 
                     String origName = target.optString("name", localFile.getName());
-                    String remoteUrl = dir3 + "/" + encodePathSegment(origName);
-                    remoteDisplay = "/" + rootFolder + "/" + cat + "/" + ym + "/" + origName;
+                    String remoteUrl = remoteDirBuilder.toString() + "/" + encodePathSegment(origName);
+                    remoteDisplay = displayDirBuilder.toString() + "/" + origName;
 
                     HttpURLConnection conn = (HttpURLConnection) new URL(remoteUrl).openConnection();
+                    if (conn instanceof javax.net.ssl.HttpsURLConnection) {
+                        ((javax.net.ssl.HttpsURLConnection) conn).setSSLSocketFactory(getNasSslSocketFactory(true));
+                    }
                     conn.setConnectTimeout(10000);
                     conn.setReadTimeout(60000);
                     conn.setDoOutput(true);
@@ -1340,6 +1756,9 @@ public class MainActivity extends Activity {
                     int code = conn.getResponseCode();
                     conn.disconnect();
                     if (code < 200 || code >= 300) {
+                        if ((code == 403 || code == 405 || code == 409) && !normalizedRoot.contains("/")) {
+                            throw new IllegalStateException("NAS WebDAV 返回 HTTP " + code + "（绿联/NAS 根目录只读，请在配置中选择共享目录如 home/Aura归档）");
+                        }
                         throw new IllegalStateException("NAS WebDAV 返回 HTTP " + code);
                     }
 
@@ -1431,7 +1850,10 @@ public class MainActivity extends Activity {
                         String auth = (cfg != null && !cfg.optString("user").isEmpty())
                                 ? buildBasicAuth(cfg.optString("user"), cfg.optString("pass")) : "";
                         HttpURLConnection conn = (HttpURLConnection) new URL(nasUrl).openConnection();
-                        conn.setConnectTimeout(8000);
+                        if (conn instanceof javax.net.ssl.HttpsURLConnection) {
+                            ((javax.net.ssl.HttpsURLConnection) conn).setSSLSocketFactory(getNasSslSocketFactory(true));
+                        }
+                        conn.setConnectTimeout(10000);
                         conn.setReadTimeout(60000);
                         if (!auth.isEmpty()) conn.setRequestProperty("Authorization", auth);
                         try (InputStream in = conn.getInputStream();

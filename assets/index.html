@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>灵犀 Aura v3.1 · 端侧私人外脑</title>
+<title>灵犀 Aura v3.2 · 端侧私人外脑</title>
 <style>
   :root {
     --bg: #06080E;
@@ -479,6 +479,41 @@
   .form-group { display: flex; flex-direction: column; gap: 4px; }
   .form-label { font-size: 11.5px; color: var(--sub); font-weight: 600; }
   .chk-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #CBD5E1; }
+  .nas-ca-badge {
+    display: inline-flex; align-items: center; gap: 6px; width: fit-content;
+    font-size: 11px; font-weight: 700; color: #A7F3D0;
+    background: rgba(16, 185, 129, 0.13); border: 1px solid rgba(16, 185, 129, 0.34);
+    padding: 4px 10px; border-radius: 999px;
+  }
+  .nas-shares-panel {
+    display: none; flex-direction: column; gap: 7px;
+    background: rgba(13, 20, 34, 0.88);
+    border: 1px solid rgba(56, 189, 248, 0.26);
+    border-radius: 12px; padding: 10px 11px;
+  }
+  .nas-shares-title { font-size: 11.5px; font-weight: 700; color: #BAE6FD; }
+  .nas-share-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .nas-share-chip {
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: rgba(23, 31, 48, 0.95);
+    color: #E2E8F0; border-radius: 999px;
+    padding: 5px 11px; font-size: 11.5px; font-weight: 600;
+    cursor: pointer; font-family: inherit;
+    display: inline-flex; align-items: center; gap: 4px;
+    transition: all 0.15s ease;
+  }
+  .nas-share-chip:active { transform: scale(0.95); }
+  .nas-share-chip.active {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.25), rgba(37, 99, 235, 0.28));
+    border-color: #34D399; color: #A7F3D0;
+    box-shadow: 0 0 10px rgba(16, 185, 129, 0.2);
+  }
+  .nas-root-warn {
+    display: none; font-size: 11.5px; line-height: 1.48;
+    color: #FDE68A; background: rgba(245, 158, 11, 0.14);
+    border: 1px solid rgba(245, 158, 11, 0.4);
+    border-radius: 10px; padding: 8px 10px;
+  }
 
   #toast {
     position: fixed; top: 58px; left: 50%; transform: translateX(-50%);
@@ -500,7 +535,7 @@
     <div class="brand-row">
       <span class="brand-mark" data-ico="sparkle" data-size="13"></span>
       <span class="brand-logo">灵犀 Aura</span>
-      <span class="ver-tag">v3.1 旗舰版</span>
+      <span class="ver-tag">v3.2 旗舰版</span>
     </div>
     <div class="privacy-pill" onclick="openAuditModal()">
       <span class="pulse-dot"></span>
@@ -846,7 +881,7 @@
   </div>
 </div>
 
-<!-- Modal 1: NAS WebDAV 配置 -->
+<!-- Modal 1: NAS WebDAV 配置 (v3.2 绿联 DH4300 Plus 私有 CA & 共享目录发现) -->
 <div class="modal-mask" id="nasModal" onclick="if(event.target===this)closeModal('nasModal')">
   <div class="modal-sheet">
     <div class="card-hd" style="margin-bottom:2px;">
@@ -856,17 +891,18 @@
       </div>
       <button class="btn sm" onclick="closeModal('nasModal')">关闭</button>
     </div>
+    <div class="nas-ca-badge">🔐 已内置信任 Leslie Home Local CA 根证书</div>
     <div style="font-size:11.5px;color:var(--sub);line-height:1.45;">
-      完美兼容群晖 (5005/5006)、飞牛 fnOS、绿联、极空间、威联通及 Alist (`/dav`)。文件按 `/根目录/&lt;AI分类&gt;/&lt;年月&gt;/原文件名` 自动建目录归档。
+      完美兼容绿联 DH4300 Plus (UGOS Pro)、群晖 (5005/5006)、飞牛 fnOS、极空间、威联通及 Alist。支持多级共享目录（如 <code>home/Aura归档</code>），按 <code>/&lt;归档根目录&gt;/&lt;AI分类&gt;/&lt;年月&gt;/原文件名</code> 自动递进建目录归档。
     </div>
     <div class="form-group">
       <label class="form-label">WebDAV 服务地址</label>
-      <input class="input" id="nasUrl" placeholder="例如 http://192.168.1.10:5005 或 https://nas.xxx.com:5006" />
+      <input class="input" id="nasUrl" placeholder="例如 https://121.41.239.40:18932" />
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
       <div class="form-group">
         <label class="form-label">账号</label>
-        <input class="input" id="nasUser" placeholder="NAS 用户名" />
+        <input class="input" id="nasUser" placeholder="NAS 用户名 (如 guzq)" />
       </div>
       <div class="form-group">
         <label class="form-label">密码</label>
@@ -874,16 +910,20 @@
       </div>
     </div>
     <div class="form-group">
-      <label class="form-label">NAS 归档根目录名</label>
-      <input class="input" id="nasRoot" value="Aura归档" placeholder="Aura归档" />
+      <label class="form-label">NAS 归档根目录（绿联等虚拟根目录请含共享目录前缀）</label>
+      <input class="input" id="nasRoot" value="home/Aura归档" placeholder="例如 home/Aura归档 或 传输/Aura归档" oninput="onNasRootInputChanged()" />
     </div>
+    <div class="nas-shares-panel" id="nasSharesPanel">
+      <div class="nas-shares-title">📂 选择绿联/NAS可写共享目录：</div>
+      <div class="nas-share-chips" id="nasSharesChips"></div>
+    </div>
+    <div class="nas-root-warn" id="nasShareWarn"></div>
     <label class="chk-row"><input type="checkbox" id="nasAutoSync" checked /> 微信文件经 AI 分类后自动上传至 NAS</label>
     <label class="chk-row"><input type="checkbox" id="nasAutoFree" /> 上传 NAS 成功后自动释放手机本地空间（查看/转发时自动流式拉回）</label>
     <div id="nasTestResult" style="font-size:12px;color:#93C5FD;min-height:16px;"></div>
     <div class="btn-row">
       <button class="btn flex1" onclick="runNasTest()">
-        <span data-ico="bolt" data-size="13"></span>
-        <span>测试连接延迟</span>
+        <span>⚡ 测试连接延迟</span>
       </button>
       <button class="btn emerald flex1" onclick="saveNasSettings()">
         <span data-ico="check" data-size="13"></span>
@@ -2054,6 +2094,71 @@ function freePhoneCopy(fileId) {
   }
 }
 
+let detectedNasShares = [];
+
+function renderNasShareChips() {
+  const panel = document.getElementById("nasSharesPanel");
+  const box = document.getElementById("nasSharesChips");
+  if (!panel || !box) return;
+  if (!Array.isArray(detectedNasShares) || detectedNasShares.length === 0) {
+    panel.style.display = "none";
+    box.innerHTML = "";
+    updateNasShareWarning();
+    return;
+  }
+  const curRoot = (document.getElementById("nasRoot").value || "").trim().replace(/^\/+|\/+$/g, "");
+  const activeShare = curRoot.split("/")[0] || "";
+  panel.style.display = "flex";
+  box.innerHTML = detectedNasShares.map((sh, idx) => {
+    const isAct = sh === activeShare;
+    return `<button type="button" class="nas-share-chip${isAct ? ' active' : ''}" data-share-idx="${idx}" onclick="selectNasShareByIdx(${idx})">${ico("folderNas", 12)}<span>${esc(sh)}</span></button>`;
+  }).join("");
+  updateNasShareWarning();
+}
+
+function selectNasShareByIdx(idx) {
+  const share = detectedNasShares[idx];
+  if (!share) return;
+  const input = document.getElementById("nasRoot");
+  const cur = (input.value || "").trim().replace(/^\/+|\/+$/g, "");
+  let sub = "Aura归档";
+  if (cur.includes("/")) {
+    const rest = cur.slice(cur.indexOf("/") + 1).trim().replace(/^\/+|\/+$/g, "");
+    if (rest) sub = rest;
+  } else if (cur && cur !== share && !detectedNasShares.includes(cur)) {
+    sub = cur;
+  }
+  input.value = share + "/" + sub;
+  renderNasShareChips();
+}
+
+function onNasRootInputChanged() {
+  renderNasShareChips();
+}
+
+function updateNasShareWarning() {
+  const warnEl = document.getElementById("nasShareWarn");
+  if (!warnEl) return;
+  if (!Array.isArray(detectedNasShares) || detectedNasShares.length === 0) {
+    warnEl.style.display = "none";
+    warnEl.textContent = "";
+    return;
+  }
+  const rawRoot = (document.getElementById("nasRoot").value || "").trim().replace(/^\/+|\/+$/g, "");
+  const segs = rawRoot ? rawRoot.split("/").filter(Boolean) : [];
+  const firstSeg = segs[0] || "";
+  if (!firstSeg || !rawRoot.includes("/") && !detectedNasShares.includes(firstSeg)) {
+    warnEl.style.display = "block";
+    warnEl.textContent = "⚠️ 检测到绿联/NAS 根目录「/」为只读虚拟共享汇总列表，直接写入「/" + (rawRoot || "Aura归档") + "」会失败！请点击上方共享目录芯片（推荐 home 或 传输），设为如 home/Aura归档。";
+  } else if (!detectedNasShares.includes(firstSeg)) {
+    warnEl.style.display = "block";
+    warnEl.textContent = "⚠️ 当前首级目录「" + firstSeg + "」不在已探测到的共享目录（" + detectedNasShares.join("、") + "）中，建议点击上方共享目录芯片选择可写目录。";
+  } else {
+    warnEl.style.display = "none";
+    warnEl.textContent = "";
+  }
+}
+
 function openNasModal() {
   loadState();
   const cfg = appState.nasConfig || {};
@@ -2064,6 +2169,8 @@ function openNasModal() {
   document.getElementById("nasAutoSync").checked = cfg.autoSync !== false;
   document.getElementById("nasAutoFree").checked = !!cfg.autoFree;
   document.getElementById("nasTestResult").textContent = "";
+  detectedNasShares = Array.isArray(cfg.shares) ? cfg.shares.slice() : [];
+  renderNasShareChips();
   document.getElementById("nasModal").classList.add("show");
 }
 
@@ -2074,13 +2181,18 @@ function runNasTest() {
   const pwd = document.getElementById("nasPass").value;
   const el = document.getElementById("nasTestResult");
   el.style.color = "#93C5FD";
-  el.textContent = "正在发起 WebDAV PROPFIND 握手探测...";
+  el.textContent = "正在发起 HTTPS/TLS (Leslie Home Local CA) + PROPFIND Depth:1 探测...";
   setTimeout(() => {
     try {
       const r = JSON.parse(OS.testNasConnection(u, usr, pwd));
       if (r.ok) {
+        detectedNasShares = Array.isArray(r.shares) ? r.shares : [];
         el.style.color = "#6EE7B7";
-        el.textContent = "NAS 握手成功！HTTP " + r.http_code + " · 响应延迟 " + r.latency_ms + " ms";
+        const shareSummary = detectedNasShares.length > 0
+          ? (" · 已发现 " + detectedNasShares.length + " 个共享目录")
+          : "";
+        el.textContent = "✅ NAS 握手成功！HTTP " + r.http_code + " · 延迟 " + r.latency_ms + " ms" + shareSummary;
+        renderNasShareChips();
       } else {
         el.style.color = "#FDA4AF";
         el.textContent = "连接未通过：" + (r.error || "请检查地址与端口");
@@ -2094,17 +2206,26 @@ function runNasTest() {
 
 function saveNasSettings() {
   if (!OS) return;
+  const rootVal = (document.getElementById("nasRoot").value || "").trim().replace(/^\/+|\/+$/g, "") || "Aura归档";
+  if (detectedNasShares.length > 0) {
+    const firstSeg = rootVal.split("/")[0] || "";
+    if (!detectedNasShares.includes(firstSeg)) {
+      updateNasShareWarning();
+      showAppToast("提示：绿联等 NAS 根目录只读，请先点选上方可写共享目录（如 home/Aura归档）");
+      return;
+    }
+  }
   OS.saveNasConfig(
     document.getElementById("nasUrl").value.trim(),
     document.getElementById("nasUser").value.trim(),
     document.getElementById("nasPass").value,
-    document.getElementById("nasRoot").value.trim() || "Aura归档",
+    rootVal,
     document.getElementById("nasAutoSync").checked,
     document.getElementById("nasAutoFree").checked
   );
   closeModal("nasModal");
   refreshAllViews();
-  showAppToast("私有 NAS WebDAV 配置已保存");
+  showAppToast("私有 NAS WebDAV 配置已保存（归档至 /" + rootVal + "）");
 }
 
 // ====== Tab 3: 生物识别证照保险箱 & 终身记忆 CRM ======

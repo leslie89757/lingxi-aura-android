@@ -7,7 +7,7 @@
 
 > **Open-Source On-Device Personal Agent for Android** · 100% 本地回环推理 · 零公有云上传 · 微信全文件归档 & 私有 NAS 联动 · 首页全链路信息溯源精准直达
 
-**灵犀 Aura v3.1** 是一款开源的旗舰级 Android **端侧双核私人外脑**。应用在手机本地内置原生 `llama-server` 推理引擎，仅监听 `127.0.0.1` 本地回环端口，在**物理级零公网外发**的前提下，实现短信/通知/剪贴板结构化提纯、微信全类型文件离线阅读归档、私有 NAS (`WebDAV`) 双向流式同步、硬件级生物识别证照保险箱，以及每一条焦点信息的一键溯源精准回跳。
+**灵犀 Aura v3.2** 是一款开源的旗舰级 Android **端侧双核私人外脑**。应用在手机本地内置原生 `llama-server` 推理引擎，仅监听 `127.0.0.1` 本地回环端口，在**物理级零公网外发**的前提下，实现短信/通知/剪贴板结构化提纯、微信全类型文件离线阅读归档、私有 NAS（`WebDAV over HTTPS`，内置私有根证书信任与绿联共享目录自动发现）双向流式同步、硬件级生物识别证照保险箱，以及每一条焦点信息的一键溯源精准回跳。
 
 ---
 
@@ -33,7 +33,7 @@
 
 ---
 
-## 二、v3.1 旗舰功能矩阵
+## 二、v3.2 旗舰功能矩阵
 
 ### 1. Obsidian Titanium Glass v3.1 视觉系统
 - **黑曜石钛金毛玻璃美学**：针对 360px–430px 旗舰移动端视口精调的多层半透明毛玻璃表面、高光微边框与 `tabular-nums` 等宽数字排版。
@@ -53,7 +53,10 @@
 ### 3. 微信 `*/*` 全文件接管 & 私有 NAS（WebDAV）双向流式归档
 - **微信「用其他应用打开」无缝接管**：注册系统级 `ACTION_VIEW` / `ACTION_SEND` / `ACTION_SEND_MULTIPLE` 全 MIME（`*/*`）过滤器。在微信点开任意合同、表格、PDF、压缩包 → 右上角 `···` → **用其他应用打开** → **存入灵犀 Aura & NAS** 即可零拷贝流式入库。
 - **离线 Office 正文解析 + 1B 自动分类摘要**：Java 原生流式解包提取 `.docx`（`word/document.xml`）、`.xlsx`（`xl/sharedStrings.xml`）、`.pptx`（`ppt/slides/slide*.xml`）正文前 1200 字，交由端侧 `MiniCPM5-1B` 自动输出六大分类、一句话核心摘要（保留甲乙方/金额/日期）与检索标签。
-- **私有 NAS WebDAV 自动建目录归档 & 空间释放**：原生支持群晖 DSM、飞牛 fnOS、绿联、极空间、威联通与 Alist（`PROPFIND` 延迟探测 + `MKCOL` 按 `/Aura归档/<AI分类>/<YYYY-MM>/原文件名` 自动建目录 + `PUT` 流式上传）。上传后支持**一键释放手机本地空间**；后续查看或转发回微信时，由 `AuraFileProvider` 自动从 NAS 流式拉回。
+- **私有 NAS WebDAV 自动建目录归档 & 绿联 DH4300 Plus 深度适配（v3.2）**：
+  - **内置私有 CA 根证书双层信任**：同时通过 `res/xml/network_security_config.xml`（信任 `system` + `user` + `@raw/leslie_home_ca`）与原生复合 `SSLSocketFactory`（合并系统 `X509TrustManager` 与 `assets/leslie-home-ca.crt`），在 `PROPFIND`、`MKCOL`、`PUT` 上传与 `GET` 流式拉回全链路原生支持自建私有 CA 签发的 frp 公网 HTTPS WebDAV 入口。
+  - **绿联虚拟只读根目录识别 & 可写共享目录一键点选**：`PROPFIND Depth: 1` 自动探测并解析顶层共享目录（如 `home`、`传输`、`硬盘10T`、`硬盘8T`、`docker`、`迅雷下载`），提供一键点选芯片并支持多级归档路径（如 `home/Aura归档`）逐段编码递进 `MKCOL`（`/<共享目录>/Aura归档/<AI分类>/<YYYY-MM>/原文件名`）。
+  - **一键释放手机空间 & 按需流式回拉**：上传后支持释放手机本地空间；后续查看或转发回微信时，由 `AuraFileProvider` 自动从 NAS 流式拉回。
 
 ### 4. 硬件级生物识别证照保险箱 & 30 秒自毁剪贴板
 - 调用 Android 原生硬件级 `BiometricPrompt`（指纹 / 面容识别，自动降级锁屏凭据验证）保护身份证、企业专票税号、银行卡与密钥。
@@ -76,12 +79,16 @@ MiniCPM-Android/
 ├── assets/
 │   ├── index.html                       # 四大工作台前端、双核调度、Tool Calling 与 7 级信息溯源引擎
 │   ├── aura-design.css                  # Obsidian Titanium Glass v3.1 旗舰视觉样式表
-│   └── aura-icons.js                    # 42 枚 24x24 纯矢量定制 SVG 图标库
+│   ├── aura-icons.js                    # 42 枚 24x24 纯矢量定制 SVG 图标库
+│   └── leslie-home-ca.crt               # 内置私有 WebDAV TLS 根证书 (供原生复合 SSLSocketFactory 加载)
 ├── res/
 │   ├── drawable/widget_bg.xml           # 桌面小组件深色毛玻璃圆角背景
 │   ├── layout/widget_aura.xml           # 小米桌面 4x2 实时看板布局
 │   ├── mipmap-xxxhdpi/ic_launcher.png   # 应用启动图标（build.sh 可自动生成）
-│   └── xml/aura_widget_info.xml         # AppWidget 元数据配置
+│   ├── raw/leslie_home_ca.crt           # 内置私有根证书资源 (供 Android Network Security Config 引用)
+│   └── xml/
+│       ├── aura_widget_info.xml         # AppWidget 元数据配置
+│       └── network_security_config.xml  # Android 网络安全信任锚配置 (system + user + @raw/leslie_home_ca)
 └── src/com/guzq/minicpm/
     ├── MainActivity.java                # llama-server 生命周期、90s 脉冲休眠、Office 解析、WebDAV 与 7 级原生跳转桥
     ├── InboxNotificationService.java    # 离线通知静默捕获队列 + 存活通知 PendingIntent 缓存直达
@@ -112,7 +119,7 @@ chmod +x build.sh
 ```
 
 构建成功后将在项目根目录输出已对齐并签名的安装包：
-- `MiniCPM-Offline-v1.0.apk`（亦可直接从本仓库 **GitHub Releases** 下载预编译好的 `Lingxi-Aura-v3.1.0-arm64.apk`）
+- `MiniCPM-Offline-v1.0.apk`（亦可直接从本仓库 **GitHub Releases** 下载预编译好的 `Lingxi-Aura-v3.2.0-arm64.apk`）
 
 ---
 
