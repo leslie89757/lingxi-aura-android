@@ -1,0 +1,15 @@
+# Build outputs & packaged APKs
+build/
+*.apk
+*.idsig
+
+# Signing keys & credentials
+*.keystore
+*.jks
+.env*
+
+# Large on-device GGUF model weights
+*.gguf
+
+# macOS / Editor metadata
+.DS_Store

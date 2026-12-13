@@ -1,0 +1,3113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>灵犀 Aura v3.1 · 端侧私人外脑</title>
+<style>
+  :root {
+    --bg: #06080E;
+    --surface: #111622;
+    --surface2: #171F30;
+    --border: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(148, 163, 184, 0.2);
+    --text: #F8FAFC;
+    --sub: #94A3B8;
+    --muted: #64748B;
+    --blue: #3B82F6;
+    --indigo: #6366F1;
+    --emerald: #10B981;
+    --amber: #F59E0B;
+    --rose: #F43F5E;
+    --cyan: #06B6D4;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: var(--bg);
+    background-image:
+      radial-gradient(ellipse at 25% -10%, rgba(56,189,248,0.13), transparent 55%),
+      radial-gradient(ellipse at 80% -8%, rgba(99,102,241,0.11), transparent 52%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "MiSans", "PingFang SC", "Segoe UI", Roboto, sans-serif;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+  .aura-svg { flex-shrink: 0; vertical-align: middle; }
+
+  /* Header */
+  header {
+    padding: 10px 14px;
+    background: rgba(10, 14, 23, 0.86);
+    backdrop-filter: blur(20px) saturate(160%);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    flex-shrink: 0; z-index: 10;
+  }
+  .brand-wrap { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .brand-row { display: flex; align-items: center; gap: 7px; }
+  .brand-mark {
+    width: 22px; height: 22px; border-radius: 7px;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, rgba(59,130,246,0.25), rgba(99,102,241,0.28));
+    border: 1px solid rgba(96,165,250,0.35); color: #93C5FD;
+  }
+  .brand-logo {
+    font-size: 16px; font-weight: 800; letter-spacing: 0.3px;
+    background: linear-gradient(135deg, #F8FAFC 20%, #93C5FD 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .ver-tag {
+    font-size: 10px; font-weight: 700; color: #93C5FD;
+    background: rgba(59,130,246,0.16); border: 1px solid rgba(59,130,246,0.32);
+    padding: 1px 6px; border-radius: 999px;
+  }
+  .privacy-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 10.5px; color: #A7F3D0; cursor: pointer;
+    background: rgba(16,185,129,0.11); border: 1px solid rgba(16,185,129,0.28);
+    padding: 2px 8px; border-radius: 999px; width: fit-content;
+  }
+  .pulse-dot {
+    width: 6px; height: 6px; border-radius: 50%; background: var(--emerald);
+    box-shadow: 0 0 8px var(--emerald);
+    animation: pulseGlow 2.2s infinite ease-in-out; flex-shrink: 0;
+  }
+  @keyframes pulseGlow {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.85); }
+  }
+  .mode-switch {
+    display: flex; gap: 3px; background: #0B0F17; padding: 3px;
+    border-radius: 999px; border: 1px solid var(--border); flex-shrink: 0;
+  }
+  .mode-btn {
+    border: none; background: transparent; color: var(--sub);
+    font-size: 11px; font-weight: 700; padding: 5px 9px; border-radius: 999px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 4px;
+  }
+  .mode-btn.active {
+    background: linear-gradient(135deg, #2563EB, #4F46E5);
+    color: #fff; box-shadow: 0 2px 8px rgba(37,99,235,0.35);
+  }
+
+  /* Views */
+  main { flex: 1; position: relative; overflow: hidden; display: flex; flex-direction: column; }
+  .view {
+    display: none; flex: 1; flex-direction: column;
+    overflow-y: auto; padding: 12px 13px 22px; gap: 11px;
+  }
+  .view.active { display: flex; }
+  .view.chat-view { padding: 0; gap: 0; overflow: hidden; }
+
+  /* Bento Hero Fallback & Layout */
+  .hero-bento {
+    background: linear-gradient(155deg, rgba(30,41,68,0.75) 0%, rgba(15,21,34,0.95) 68%);
+    border: 1px solid rgba(96,165,250,0.24);
+    border-radius: 18px; padding: 13px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.10), 0 10px 26px rgba(0,0,0,0.32);
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .hero-hd { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .hero-title-group { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .hero-greet-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .hero-greet { font-size: 16px; font-weight: 800; letter-spacing: 0.2px; color: #F8FAFC; }
+  .hero-guard-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 10.5px; font-weight: 600; color: #BAE6FD;
+    background: rgba(56,189,248,0.12); border: 1px solid rgba(56,189,248,0.25);
+    padding: 2px 8px; border-radius: 999px;
+  }
+  .hero-sub { font-size: 11.5px; color: var(--sub); line-height: 1.42; }
+  .bento-grid {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+  }
+  .bento-tile {
+    background: rgba(11, 16, 27, 0.72);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 13px; padding: 9px 9px 8px;
+    display: flex; flex-direction: column; gap: 3px;
+    cursor: pointer; transition: transform 0.14s ease, border-color 0.16s ease;
+    min-width: 0;
+  }
+  .bento-tile:active { transform: scale(0.96); }
+  .bento-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+  .bento-lbl { font-size: 10.5px; font-weight: 600; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bento-val { font-size: 16.5px; font-weight: 800; color: #F8FAFC; letter-spacing: -0.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bento-trend { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 3px; }
+  .bento-mini-track { width: 100%; height: 3.5px; border-radius: 99px; background: rgba(255,255,255,0.08); overflow: hidden; margin: 1px 0; }
+  .bento-mini-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #10B981, #38BDF8); transition: width 0.3s ease; }
+
+  /* Cards & Section Icons */
+  .card {
+    background: linear-gradient(180deg, rgba(22,30,46,0.78) 0%, rgba(14,19,30,0.95) 100%);
+    border: 1px solid rgba(255,255,255,0.075);
+    border-radius: 18px; padding: 13px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.10), 0 6px 20px rgba(0,0,0,0.28);
+  }
+  .card-focus-amber {
+    background: linear-gradient(145deg, rgba(245,158,11,0.13), rgba(14,19,30,0.95) 65%);
+    border-color: rgba(245,158,11,0.28);
+  }
+  .card-focus-blue {
+    background: linear-gradient(145deg, rgba(59,130,246,0.14), rgba(14,19,30,0.95) 65%);
+    border-color: rgba(59,130,246,0.28);
+  }
+  .card-focus-emerald {
+    background: linear-gradient(145deg, rgba(16,185,129,0.13), rgba(14,19,30,0.95) 65%);
+    border-color: rgba(16,185,129,0.28);
+  }
+  .card-focus-violet {
+    background: linear-gradient(145deg, rgba(139,92,246,0.14), rgba(14,19,30,0.95) 65%);
+    border-color: rgba(139,92,246,0.28);
+  }
+  .card-hd {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 9px; gap: 8px;
+  }
+  .card-title { font-size: 13.5px; font-weight: 700; display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .sec-icon {
+    width: 28px; height: 28px; border-radius: 9px;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: rgba(59,130,246,0.16); border: 1px solid rgba(59,130,246,0.28);
+    color: #93C5FD; flex-shrink: 0;
+  }
+  .sec-icon.amber { background: rgba(245,158,11,0.16); border-color: rgba(245,158,11,0.3); color: #FCD34D; }
+  .sec-icon.emerald { background: rgba(16,185,129,0.16); border-color: rgba(16,185,129,0.3); color: #6EE7B7; }
+  .sec-icon.violet { background: rgba(139,92,246,0.16); border-color: rgba(139,92,246,0.3); color: #C4B5FD; }
+
+  .badge {
+    font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+    background: rgba(59,130,246,0.16); color: #93C5FD; flex-shrink: 0;
+    display: inline-flex; align-items: center; gap: 4px;
+  }
+  .badge.amber { background: rgba(245,158,11,0.18); color: #FCD34D; }
+  .badge.green { background: rgba(16,185,129,0.16); color: #6EE7B7; }
+  .badge.purple { background: rgba(139,92,246,0.18); color: #C4B5FD; }
+  .badge.rose { background: rgba(244,63,94,0.16); color: #FDA4AF; }
+
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    border: 1px solid var(--border-strong); background: var(--surface2);
+    color: var(--text); border-radius: 11px; padding: 8px 11px;
+    font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    transition: transform 0.1s ease, opacity 0.15s;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn:disabled { opacity: 0.48; cursor: not-allowed; }
+  .btn.primary { background: linear-gradient(135deg, #2563EB, #4F46E5); border-color: transparent; color: #fff; }
+  .btn.emerald { background: linear-gradient(135deg, #059669, #10B981); border-color: transparent; color: #fff; }
+  .btn.amber { background: rgba(245,158,11,0.16); border-color: rgba(245,158,11,0.38); color: #FDE68A; }
+  .btn.sm { padding: 5px 9px; font-size: 11px; border-radius: 8px; }
+  .btn.flex1 { flex: 1; }
+
+  /* Source Provenance Chips */
+  .src-row { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+  .src-chip {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 8px; border-radius: 999px;
+    font-size: 10.5px; font-weight: 600; font-family: inherit;
+    color: #CBD5E1; background: rgba(148,163,184,0.12);
+    border: 1px solid rgba(148,163,184,0.24);
+    cursor: pointer; transition: all 0.16s ease;
+    max-width: 100%; line-height: 1.25;
+  }
+  .src-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 195px; }
+  .src-chip:active { transform: scale(0.95); }
+  .src-chip.src-wechat { color: #6EE7B7; background: rgba(16,185,129,0.13); border-color: rgba(52,211,153,0.32); }
+  .src-chip.src-sms { color: #7DD3FC; background: rgba(14,165,233,0.13); border-color: rgba(56,189,248,0.32); }
+  .src-chip.src-chat { color: #C4B5FD; background: rgba(139,92,246,0.15); border-color: rgba(167,139,250,0.35); }
+  .src-chip.src-file { color: #93C5FD; background: rgba(59,130,246,0.14); border-color: rgba(96,165,250,0.34); }
+  .src-chip.src-clock { color: #FDE68A; background: rgba(245,158,11,0.14); border-color: rgba(251,191,36,0.34); }
+  .src-chip.src-notif { color: #FDA4AF; background: rgba(244,63,94,0.13); border-color: rgba(251,113,133,0.32); }
+  .src-chip.src-clip { color: #CBD5E1; background: rgba(148,163,184,0.13); border-color: rgba(203,213,225,0.28); }
+
+  /* Deep-Link Spotlight & Origin Locator Modal */
+  @keyframes spotlightPulse {
+    0% { box-shadow: 0 0 0 0 rgba(56,189,248,0.65), 0 0 22px rgba(245,158,11,0.45); transform: scale(1.01); }
+    45% { box-shadow: 0 0 0 4px rgba(56,189,248,0.35), 0 0 28px rgba(245,158,11,0.5); transform: scale(1.012); }
+    100% { box-shadow: 0 0 0 0 rgba(56,189,248,0), 0 0 0 rgba(245,158,11,0); transform: scale(1); }
+  }
+  .deeplink-spotlight {
+    border-color: rgba(56, 189, 248, 0.85);
+    animation: spotlightPulse 2.6s ease-out forwards;
+    position: relative; z-index: 5;
+  }
+  .origin-locator-box {
+    background: rgba(11, 16, 26, 0.85);
+    border: 1px solid rgba(96,165,250,0.25);
+    border-radius: 14px; padding: 12px;
+    display: flex; flex-direction: column; gap: 9px;
+  }
+  .raw-quote-card {
+    background: rgba(6, 9, 16, 0.9);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-left: 3px solid #38BDF8;
+    border-radius: 10px; padding: 11px 12px;
+    font-size: 12.8px; color: #E2E8F0; line-height: 1.62;
+    max-height: 34vh; overflow-y: auto; white-space: pre-wrap; word-break: break-word;
+  }
+  mark.raw-hl {
+    background: linear-gradient(135deg, rgba(245,158,11,0.34), rgba(16,185,129,0.28));
+    color: #FEF08A; font-weight: 800;
+    padding: 1px 6px; border-radius: 5px;
+    border: 1px solid rgba(251,191,36,0.55);
+    box-shadow: 0 0 12px rgba(245,158,11,0.28);
+  }
+
+  /* Items & Lists */
+  .empty { font-size: 12px; color: var(--muted); padding: 6px 0; line-height: 1.5; }
+  .item-row {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    padding: 9px 0; border-top: 1px solid rgba(255,255,255,0.06); gap: 9px;
+  }
+  .item-row:first-of-type { border-top: none; padding-top: 3px; }
+  .item-main { flex: 1; min-width: 0; }
+  .pickup-code {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 17px; font-weight: 800; color: #FBBF24; letter-spacing: 0.6px;
+  }
+  .parking-spot { font-size: 18.5px; font-weight: 800; color: #93C5FD; margin: 2px 0 4px; line-height: 1.35; }
+  .doc-focus-item {
+    display: flex; flex-direction: column; gap: 5px;
+    padding: 9px 0; border-top: 1px solid rgba(255,255,255,0.06);
+  }
+  .doc-focus-item:first-of-type { border-top: none; padding-top: 2px; }
+  .doc-focus-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .doc-focus-name { font-size: 13px; font-weight: 700; color: #F1F5F9; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .doc-focus-sum { font-size: 11.8px; color: #CBD5E1; line-height: 1.45; }
+
+  .progress-track {
+    width: 100%; height: 7px; border-radius: 999px;
+    background: rgba(255,255,255,0.07); overflow: hidden; margin: 7px 0;
+  }
+  .progress-fill {
+    height: 100%; border-radius: 999px;
+    background: linear-gradient(90deg, #10B981, #3B82F6);
+    transition: width 0.3s ease;
+  }
+  .progress-fill.warn { background: linear-gradient(90deg, #F59E0B, #F43F5E); }
+  .cat-bar-list { display: flex; flex-direction: column; gap: 5px; margin: 8px 0 4px; }
+  .cat-bar-row { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--sub); }
+  .cat-bar-label { width: 52px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cat-bar-mini { flex: 1; height: 5px; background: rgba(255,255,255,0.05); border-radius: 99px; overflow: hidden; }
+  .cat-bar-mini > div { height: 100%; background: #60A5FA; border-radius: 99px; }
+
+  /* Pills & Inputs */
+  .pill-scroll { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; flex-shrink: 0; }
+  .pill-scroll::-webkit-scrollbar { display: none; }
+  .filter-pill {
+    flex-shrink: 0; font-size: 11.5px; padding: 5px 11px; border-radius: 999px;
+    background: var(--surface); border: 1px solid var(--border); color: var(--sub); cursor: pointer;
+  }
+  .filter-pill.active {
+    background: rgba(59,130,246,0.2); border-color: #3B82F6; color: #DBEAFE; font-weight: 700;
+  }
+  .search-wrap { position: relative; display: flex; align-items: center; }
+  .search-wrap .search-ico { position: absolute; left: 11px; color: var(--muted); pointer-events: none; display: inline-flex; }
+  .search-wrap .input { padding-left: 33px; }
+  .input, select.input {
+    width: 100%; background: #0B0F17; color: var(--text);
+    border: 1px solid var(--border-strong); border-radius: 10px;
+    padding: 9px 11px; font-size: 13px; outline: none; font-family: inherit;
+  }
+  .input:focus { border-color: var(--blue); }
+
+  /* File Cards */
+  .file-card {
+    background: rgba(15, 21, 33, 0.92);
+    border: 1px solid var(--border);
+    border-radius: 15px; padding: 12px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .file-top { display: flex; align-items: flex-start; gap: 10px; }
+  .ext-icon {
+    min-width: 40px; height: 40px; border-radius: 11px;
+    background: rgba(59,130,246,0.16); border: 1px solid rgba(59,130,246,0.32);
+    color: #93C5FD; font-size: 10px; font-weight: 800;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    text-transform: uppercase;
+  }
+  .ext-icon.docx, .ext-icon.doc { background: rgba(37,99,235,0.2); color: #93C5FD; }
+  .ext-icon.pdf { background: rgba(244,63,94,0.18); border-color: rgba(244,63,94,0.35); color: #FDA4AF; }
+  .ext-icon.xlsx, .ext-icon.xls, .ext-icon.csv { background: rgba(16,185,129,0.18); border-color: rgba(16,185,129,0.35); color: #6EE7B7; }
+  .file-summary {
+    font-size: 12px; color: #CBD5E1; line-height: 1.5;
+    background: rgba(255,255,255,0.03); border-left: 2.5px solid #3B82F6;
+    padding: 6px 9px; border-radius: 0 8px 8px 0;
+  }
+  .tag-list { display: flex; flex-wrap: wrap; gap: 5px; }
+  .tag-chip {
+    font-size: 10px; color: #94A3B8; background: rgba(148,163,184,0.1);
+    padding: 2px 7px; border-radius: 6px;
+  }
+
+  /* Vault Cards */
+  .vault-secret-card {
+    background: linear-gradient(135deg, #161F33, #0F1523);
+    border: 1px solid rgba(99,102,241,0.3); border-radius: 13px;
+    padding: 11px; margin-top: 8px;
+  }
+  .secret-mono {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 14.5px; font-weight: 700; color: #E0E7FF; letter-spacing: 0.8px;
+    margin: 5px 0; word-break: break-all;
+  }
+
+  /* Chat Workspace */
+  .chat-toolbar {
+    padding: 8px 12px; background: rgba(12,16,25,0.82);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0;
+  }
+  .shield-toggle {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 11.5px; font-weight: 600; padding: 5px 10px; border-radius: 999px;
+    border: 1px solid var(--border-strong); background: var(--surface); color: var(--sub); cursor: pointer;
+  }
+  .shield-toggle.on {
+    background: rgba(139,92,246,0.2); border-color: #8B5CF6; color: #DDD6FE;
+  }
+  .quick-bar {
+    display: flex; gap: 7px; overflow-x: auto; padding: 8px 12px 4px; flex-shrink: 0;
+  }
+  .quick-bar::-webkit-scrollbar { display: none; }
+  .chip {
+    flex-shrink: 0; font-size: 11.5px; padding: 5px 10px; border-radius: 999px;
+    background: var(--surface); border: 1px solid var(--border); color: #CBD5E1; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  #chat {
+    flex: 1; overflow-y: auto; padding: 10px 13px 14px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .msg {
+    max-width: 89%; padding: 10px 13px; border-radius: 15px;
+    line-height: 1.54; font-size: 13.5px; word-break: break-word; white-space: pre-wrap;
+    transition: box-shadow 0.25s ease;
+  }
+  .msg.user {
+    align-self: flex-end;
+    background: linear-gradient(135deg, #2563EB, #4F46E5);
+    color: #fff; border-bottom-right-radius: 4px;
+  }
+  .msg.bot {
+    align-self: flex-start;
+    background: var(--surface); border: 1px solid var(--border);
+    border-bottom-left-radius: 4px;
+  }
+  .msg img.chat-thumb {
+    max-width: 190px; max-height: 190px; border-radius: 10px; display: block; margin-bottom: 6px;
+  }
+  .tool-pill {
+    display: flex; align-items: center; gap: 5px; font-size: 11px; color: #6EE7B7;
+    background: rgba(16,185,129,0.11); border: 1px solid rgba(16,185,129,0.28);
+    border-radius: 8px; padding: 5px 8px; margin-bottom: 6px; white-space: normal;
+  }
+  .mask-lens {
+    display: block; font-size: 11px; color: #DDD6FE;
+    background: rgba(139,92,246,0.12); border: 1px solid rgba(139,92,246,0.32);
+    border-radius: 9px; padding: 6px 9px; margin-bottom: 7px; white-space: pre-wrap;
+  }
+  .meta { font-size: 10.5px; color: var(--muted); margin-top: 5px; }
+  #imgPreviewBar {
+    display: none; padding: 6px 13px; background: var(--surface);
+    border-top: 1px solid var(--border); align-items: center; gap: 10px;
+  }
+  #imgPreviewBar img { width: 42px; height: 42px; object-fit: cover; border-radius: 8px; }
+  .chat-footer {
+    padding: 8px 11px 10px; background: rgba(11,15,24,0.95);
+    border-top: 1px solid var(--border);
+    display: flex; gap: 7px; align-items: flex-end; flex-shrink: 0;
+  }
+  .icon-btn {
+    width: 38px; height: 38px; border-radius: 11px;
+    border: 1px solid var(--border-strong); background: var(--surface);
+    color: #E2E8F0; display: none; align-items: center; justify-content: center;
+    cursor: pointer; flex-shrink: 0;
+  }
+  textarea#chatInput {
+    flex: 1; background: #0B0F17; color: var(--text);
+    border: 1px solid var(--border-strong); border-radius: 12px;
+    padding: 9px 11px; font-size: 13.5px; resize: none;
+    max-height: 96px; outline: none; font-family: inherit;
+  }
+  button#sendBtn {
+    background: linear-gradient(135deg, #2563EB, #4F46E5); color: #fff;
+    border: none; border-radius: 12px; padding: 0 13px; height: 38px;
+    font-size: 13px; font-weight: 700; cursor: pointer; flex-shrink: 0;
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  button#sendBtn:disabled { opacity: 0.45; }
+
+  /* Bottom Navigation Dock */
+  nav.dock {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    background: rgba(10, 14, 22, 0.96);
+    backdrop-filter: blur(18px);
+    border-top: 1px solid var(--border);
+    padding: 5px 6px 7px; flex-shrink: 0; z-index: 10;
+  }
+  .nav-item {
+    border: none; background: transparent; color: var(--muted);
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    padding: 5px 2px; border-radius: 11px; cursor: pointer; font-size: 10.5px; font-weight: 600;
+    position: relative; font-family: inherit;
+  }
+  .nav-item .nav-ico { display: inline-flex; align-items: center; justify-content: center; height: 20px; }
+  .nav-item.active { color: #93C5FD; background: rgba(59,130,246,0.11); }
+  .nav-dot {
+    position: absolute; top: 3px; right: 20%;
+    background: var(--amber); color: #090B10; font-size: 9px; font-weight: 800;
+    padding: 0 4px; border-radius: 99px; min-width: 14px; text-align: center;
+  }
+
+  /* Modals & Toast */
+  .modal-mask {
+    display: none; position: fixed; inset: 0; z-index: 100;
+    background: rgba(0, 0, 0, 0.72); backdrop-filter: blur(6px);
+    align-items: flex-end; justify-content: center;
+  }
+  .modal-mask.show { display: flex; }
+  .modal-sheet {
+    width: 100%; max-height: 86vh; overflow-y: auto;
+    background: #111726; border-top: 1px solid rgba(255,255,255,0.14);
+    border-radius: 22px 22px 0 0; padding: 16px 16px 24px;
+    display: flex; flex-direction: column; gap: 11px;
+  }
+  .form-group { display: flex; flex-direction: column; gap: 4px; }
+  .form-label { font-size: 11.5px; color: var(--sub); font-weight: 600; }
+  .chk-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #CBD5E1; }
+
+  #toast {
+    position: fixed; top: 58px; left: 50%; transform: translateX(-50%);
+    background: rgba(14, 21, 38, 0.96); color: #A7F3D0;
+    border: 1px solid rgba(16,185,129,0.45);
+    padding: 8px 14px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.48);
+    z-index: 220; display: none; max-width: 90%; text-align: center;
+  }
+</style>
+<link rel="stylesheet" href="./aura-design.css" />
+</head>
+<body>
+
+<div id="toast"></div>
+
+<header>
+  <div class="brand-wrap">
+    <div class="brand-row">
+      <span class="brand-mark" data-ico="sparkle" data-size="13"></span>
+      <span class="brand-logo">灵犀 Aura</span>
+      <span class="ver-tag">v3.1 旗舰版</span>
+    </div>
+    <div class="privacy-pill" onclick="openAuditModal()">
+      <span class="pulse-dot"></span>
+      <span id="auditCountText" class="num">端侧零外发 · 审计 0 条</span>
+    </div>
+  </div>
+  <div class="mode-switch">
+    <button class="mode-btn active" id="btn1b" onclick="switchCore('1b')">
+      <span data-ico="bolt" data-size="12"></span>
+      <span>1B 极速</span>
+    </button>
+    <button class="mode-btn" id="btnV4" onclick="switchCore('v4')">
+      <span data-ico="eye" data-size="12"></span>
+      <span>4B 视觉</span>
+    </button>
+  </div>
+</header>
+
+<main>
+  <!-- 1. 今日焦点流 (Flagship Focus Stream with Full Provenance) -->
+  <section class="view active" id="viewFocus">
+    <!-- Bento Intelligence Overview -->
+    <div class="hero-bento">
+      <div class="hero-hd">
+        <div class="hero-title-group">
+          <div class="hero-greet-row">
+            <span class="hero-greet" id="heroGreeting">你好</span>
+            <span class="hero-guard-pill">
+              <span class="pulse-dot"></span>
+              <span>灵犀私人外脑守护中</span>
+            </span>
+          </div>
+          <div class="hero-sub">离线提纯微信文档、驿站短信、账单与车位 · 点击来源一键精准直达</div>
+        </div>
+        <span class="badge num" id="engineBadge">1B · 44 tok/s</span>
+      </div>
+
+      <div class="bento-grid">
+        <div class="bento-tile amber" onclick="scrollToHomeSection('pkgSectionCard')">
+          <div class="bento-top">
+            <span class="bento-lbl">待取包裹</span>
+            <span style="color:#FBBF24;display:inline-flex;" data-ico="package" data-size="14"></span>
+          </div>
+          <div class="bento-val num" id="bentoPkgVal">0</div>
+          <div class="bento-trend" id="bentoPkgTrend">全部已取</div>
+        </div>
+
+        <div class="bento-tile emerald" onclick="scrollToHomeSection('financeSectionCard')">
+          <div class="bento-top">
+            <span class="bento-lbl">本月支出</span>
+            <span style="color:#34D399;display:inline-flex;" data-ico="wallet" data-size="14"></span>
+          </div>
+          <div class="bento-val num" id="bentoExpVal">¥0</div>
+          <div class="bento-mini-bar bento-mini-track"><div class="bento-mini-fill" id="bentoExpBar" style="width:0%"></div></div>
+          <div class="bento-trend num" id="bentoExpTrend">预算 0%</div>
+        </div>
+
+        <div class="bento-tile blue" onclick="switchTab('files')">
+          <div class="bento-top">
+            <span class="bento-lbl">已归档文件</span>
+            <span style="color:#60A5FA;display:inline-flex;" data-ico="folderNas" data-size="14"></span>
+          </div>
+          <div class="bento-val num" id="bentoFileVal">0</div>
+          <div class="bento-trend" id="bentoFileTrend">微信·NAS直通</div>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn primary flex1" id="btnTriage" onclick="triageClipboardAndInbox()">
+          <span data-ico="clipboard" data-size="14"></span>
+          <span>提纯剪贴板/通知</span>
+        </button>
+        <button class="btn flex1" id="btnSim" onclick="simulateLifeStream()">
+          <span data-ico="sparkle" data-size="14"></span>
+          <span>模拟生活流</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 1. 动态停车位置与计时焦点卡 -->
+    <div class="card card-focus-blue" id="parkingFocusCard" style="display:none;"></div>
+
+    <!-- 2. 待取包裹焦点卡 -->
+    <div class="card card-focus-amber" id="pkgSectionCard">
+      <div class="card-hd">
+        <div class="card-title">
+          <span class="sec-icon amber" data-ico="package" data-size="15"></span>
+          <span>待取快递焦点</span>
+        </div>
+        <span class="badge amber num" id="pkgBadge">0 件待取</span>
+      </div>
+      <div id="pkgList" class="empty">暂无待取快递，复制驿站短信后点上方「提纯剪贴板/通知」或「模拟生活流」自动识别</div>
+    </div>
+
+    <!-- 3. 最新归档文档速览焦点卡（有归档文件时自动浮现） -->
+    <div class="card card-focus-emerald" id="recentFilesFocusCard" style="display:none;">
+      <div class="card-hd">
+        <div class="card-title">
+          <span class="sec-icon emerald" data-ico="fileDoc" data-size="15"></span>
+          <span>最新归档文档速览</span>
+        </div>
+        <button class="btn sm" onclick="switchTab('files')">
+          <span id="recentFilesCountBtn" class="num">全部文档</span>
+          <span data-ico="arrowUpRight" data-size="11"></span>
+        </button>
+      </div>
+      <div id="recentFilesFocusList"></div>
+    </div>
+
+    <!-- 4. 隐私财务管家 -->
+    <div class="card" id="financeSectionCard">
+      <div class="card-hd">
+        <div class="card-title">
+          <span class="sec-icon emerald" data-ico="wallet" data-size="15"></span>
+          <span>隐私财务管家</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span class="badge green num" id="expBadge">¥0.00</span>
+          <button class="btn sm" onclick="promptBudget()">
+            <span data-ico="sliders" data-size="12"></span>
+            <span>设预算</span>
+          </button>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--sub);" class="num">
+        <span id="budgetUsedText">本月已支 ¥0.00</span>
+        <span id="budgetLimitText">月度预算 ¥3000</span>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="budgetBar" style="width:0%"></div></div>
+      <div class="cat-bar-list" id="expCatBars"></div>
+      <div id="expList" class="empty">暂无记账，可在灵犀万能舱说“记一笔星巴克拿铁32元”</div>
+    </div>
+
+    <!-- 5. 系统闹钟与待办执行 -->
+    <div class="card card-focus-violet" id="todoSectionCard">
+      <div class="card-hd">
+        <div class="card-title">
+          <span class="sec-icon violet" data-ico="clock" data-size="15"></span>
+          <span>系统执行与待办清单</span>
+        </div>
+        <span class="badge purple num" id="todoBadge">0 项待办</span>
+      </div>
+      <div id="todoList" class="empty">暂无待办或系统闹钟记录，可对灵犀说“定个明早7点半闹钟”</div>
+    </div>
+  </section>
+
+  <!-- 2. 微信全文件归档与私有 NAS 联动舱 -->
+  <section class="view" id="viewFiles">
+    <div class="card card-focus-emerald">
+      <div class="card-hd">
+        <div class="card-title">
+          <span class="sec-icon emerald" data-ico="folderNas" data-size="15"></span>
+          <span>微信全文件归档 &amp; 私有 NAS 舱</span>
+        </div>
+        <span class="badge green" id="nasStatusBadge">纯本机归档</span>
+      </div>
+      <div style="font-size:11.5px;color:#CBD5E1;line-height:1.5;margin-bottom:9px;">
+        <b>微信文件一键转入</b>：在微信点开任意合同/发票/表格/压缩包 → 右上角 <b>···</b> → <b>用其他应用打开</b> → 选 <b>存入灵犀 Aura &amp; NAS</b>，端侧 1B 自动提取正文、分类摘要并归档至私有 NAS。
+      </div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:#A7F3D0;margin-bottom:10px;" class="num" id="fileStatsBar">
+        <span>已归档 0 份</span>
+        <span>NAS同步 0 份</span>
+        <span>已释空间 0 B</span>
+      </div>
+      <div class="btn-row">
+        <button class="btn emerald flex1" onclick="simulateWeChatDocx()">
+          <span data-ico="wechat" data-size="14"></span>
+          <span>模拟微信转入Word合同</span>
+        </button>
+        <button class="btn flex1" onclick="document.getElementById('localFilePicker').click()">
+          <span data-ico="plus" data-size="14"></span>
+          <span>导入手机文件</span>
+        </button>
+        <button class="btn sm" onclick="openNasModal()">
+          <span data-ico="sliders" data-size="13"></span>
+          <span>配置NAS</span>
+        </button>
+      </div>
+      <input type="file" id="localFilePicker" style="display:none" onchange="onLocalFileSelected(event)" />
+    </div>
+
+    <div class="search-wrap">
+      <span class="search-ico" data-ico="search" data-size="14"></span>
+      <input class="input" id="fileSearchInput" placeholder="搜文件名、合同摘要、关键词标签..." oninput="renderFilesView()" />
+    </div>
+
+    <div class="pill-scroll" id="fileCatPills">
+      <span class="filter-pill active" onclick="setFileCat('全部')">全部</span>
+      <span class="filter-pill" onclick="setFileCat('合同协议')">合同协议</span>
+      <span class="filter-pill" onclick="setFileCat('财务票据')">财务票据</span>
+      <span class="filter-pill" onclick="setFileCat('项目方案')">项目方案</span>
+      <span class="filter-pill" onclick="setFileCat('个人证照')">个人证照</span>
+      <span class="filter-pill" onclick="setFileCat('学习资料')">学习资料</span>
+      <span class="filter-pill" onclick="setFileCat('媒体与压缩包')">媒体与压缩包</span>
+    </div>
+
+    <div id="fileCardsContainer" style="display:flex;flex-direction:column;gap:10px;"></div>
+  </section>
+
+  <!-- 3. 生物指纹证照保险箱 & 终身记忆 CRM -->
+  <section class="view" id="viewVault">
+    <div class="card card-focus-violet">
+      <div class="card-hd">
+        <div class="card-title">
+          <span class="sec-icon violet" data-ico="shieldVault" data-size="15"></span>
+          <span>生物识别隐私证照卡包</span>
+        </div>
+        <span class="badge purple" id="vaultLockBadge">已锁定</span>
+      </div>
+
+      <div id="vaultLockedArea">
+        <div style="font-size:12px;color:var(--sub);margin-bottom:11px;line-height:1.52;">
+          存储身份证号、企业开票税号、护照、银行卡等核心隐私。采用小米系统级指纹/面容验证，复制后 <b>30 秒自动清空系统剪贴板</b>，杜绝后台 App 偷读。
+        </div>
+        <button class="btn primary" style="width:100%;" onclick="unlockVault()">
+          <span data-ico="fingerprint" data-size="15"></span>
+          <span>验证指纹 / 面容解锁卡包</span>
+        </button>
+      </div>
+
+      <div id="vaultUnlockedArea" style="display:none;">
+        <div id="clipCountdownBanner" style="display:none;background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.4);color:#FDE68A;font-size:11.5px;padding:6px 10px;border-radius:9px;margin-bottom:8px;" class="num"></div>
+        <div class="btn-row" style="margin-bottom:8px;">
+          <button class="btn primary sm" onclick="openAddCardModal()">
+            <span data-ico="plus" data-size="12"></span>
+            <span>新增证照/税号</span>
+          </button>
+          <button class="btn sm" onclick="seedDemoVaultCard()">
+            <span data-ico="bolt" data-size="12"></span>
+            <span>填入演示税号卡</span>
+          </button>
+          <button class="btn sm" onclick="lockVault()">
+            <span data-ico="lock" data-size="12"></span>
+            <span>立即上锁</span>
+          </button>
+        </div>
+        <div id="vaultCardsList"></div>
+      </div>
+    </div>
+
+    <!-- 终身记忆与人脉 CRM 库 -->
+    <div class="card">
+      <div class="card-hd">
+        <div class="card-title">
+          <span class="sec-icon" data-ico="user" data-size="15"></span>
+          <span>终身记忆与人脉 CRM 库</span>
+        </div>
+        <span class="badge num" id="memBadge">0 条记忆</span>
+      </div>
+      <div class="search-wrap" style="margin-bottom:8px;">
+        <span class="search-ico" data-ico="search" data-size="14"></span>
+        <input class="input" id="memSearchInput" placeholder="检索人脉忌口、停车位置、收纳、健康记录..." oninput="renderVaultView()" />
+      </div>
+      <div class="pill-scroll" id="memCatPills" style="margin-bottom:8px;">
+        <span class="filter-pill active" onclick="setMemCat('全部')">全部</span>
+        <span class="filter-pill" onclick="setMemCat('人脉')">人脉CRM</span>
+        <span class="filter-pill" onclick="setMemCat('停车')">停车车位</span>
+        <span class="filter-pill" onclick="setMemCat('收纳')">物品收纳</span>
+        <span class="filter-pill" onclick="setMemCat('健康')">健康档案</span>
+        <span class="filter-pill" onclick="setMemCat('备忘')">随手备忘</span>
+      </div>
+      <div id="memList" class="empty">暂无记忆，对灵犀说“记住王总不吃香菜，喜欢喝正山小种”</div>
+    </div>
+  </section>
+
+  <!-- 4. 灵犀万能舱 (1B 极速 Agent / 4B 视觉 / 3090 隐私脱敏透视协同) -->
+  <section class="view chat-view" id="viewChat">
+    <div class="chat-toolbar">
+      <div class="shield-toggle" id="shieldBtn" onclick="toggleCloudShield()">
+        <span id="shieldIcon" data-ico="bolt" data-size="13"></span>
+        <span id="shieldLabel">纯端侧离线推理</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <button class="btn sm" onclick="clearChatLogUI()" title="清空会话记录">
+          <span data-ico="trash" data-size="12"></span>
+        </button>
+        <button class="btn sm" onclick="openCloudConfigModal()">
+          <span data-ico="shieldVault" data-size="12"></span>
+          <span>脱敏网关</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="quick-bar" id="quickChips"></div>
+    <div id="chat"></div>
+
+    <div id="imgPreviewBar">
+      <img id="previewImg" src="" alt="preview" />
+      <div style="flex:1;font-size:12px;color:#CBD5E1;" id="previewLabel">已载入本地照片 · 0字节外传</div>
+      <button class="btn sm" onclick="clearImage()">移除</button>
+    </div>
+
+    <div class="chat-footer">
+      <input type="file" id="fileInput" accept="image/*" style="display:none" onchange="onFilePicked(event)" />
+      <button class="icon-btn" id="camBtn" onclick="document.getElementById('fileInput').click()">
+        <span data-ico="camera" data-size="17"></span>
+      </button>
+      <textarea id="chatInput" rows="1" placeholder="问档案/合同、记账、设闹钟、查车位..."></textarea>
+      <button id="sendBtn" onclick="sendChat()">
+        <span data-ico="send" data-size="13"></span>
+        <span>发送</span>
+      </button>
+    </div>
+  </section>
+</main>
+
+<!-- Bottom Glass Dock -->
+<nav class="dock">
+  <button class="nav-item active" id="navFocus" onclick="switchTab('focus')">
+    <span class="nav-ico" data-ico="focus" data-size="19"></span>
+    <span>今日焦点</span>
+  </button>
+  <button class="nav-item" id="navFiles" onclick="switchTab('files')">
+    <span class="nav-ico" data-ico="folderNas" data-size="19"></span>
+    <span>文件·NAS</span>
+    <span class="nav-dot num" id="filesNavBadge" style="display:none;">0</span>
+  </button>
+  <button class="nav-item" id="navVault" onclick="switchTab('vault')">
+    <span class="nav-ico" data-ico="shieldVault" data-size="19"></span>
+    <span>隐私保险箱</span>
+  </button>
+  <button class="nav-item" id="navChat" onclick="switchTab('chat')">
+    <span class="nav-ico" data-ico="chatOrb" data-size="19"></span>
+    <span>灵犀万能舱</span>
+  </button>
+</nav>
+
+<!-- Modal 0: 信息来源精准溯源卡 / 文档原文精准定位预览 -->
+<div class="modal-mask" id="originModal" onclick="if(event.target===this)closeModal('originModal')">
+  <div class="modal-sheet">
+    <div class="card-hd" style="margin-bottom:2px;">
+      <div class="card-title">
+        <span class="sec-icon" id="originModalIcon" data-ico="locate" data-size="15"></span>
+        <span id="originModalTitle">信息来源精准溯源卡</span>
+      </div>
+      <button class="btn sm" onclick="closeModal('originModal')">
+        <span data-ico="close" data-size="12"></span>
+        <span>关闭</span>
+      </button>
+    </div>
+    <div id="originModalBody"></div>
+    <div class="btn-row" id="originModalActions"></div>
+  </div>
+</div>
+
+<!-- Modal 1: NAS WebDAV 配置 -->
+<div class="modal-mask" id="nasModal" onclick="if(event.target===this)closeModal('nasModal')">
+  <div class="modal-sheet">
+    <div class="card-hd" style="margin-bottom:2px;">
+      <div class="card-title">
+        <span class="sec-icon emerald" data-ico="cloud" data-size="15"></span>
+        <span>私有 NAS (WebDAV) 归档配置</span>
+      </div>
+      <button class="btn sm" onclick="closeModal('nasModal')">关闭</button>
+    </div>
+    <div style="font-size:11.5px;color:var(--sub);line-height:1.45;">
+      完美兼容群晖 (5005/5006)、飞牛 fnOS、绿联、极空间、威联通及 Alist (`/dav`)。文件按 `/根目录/&lt;AI分类&gt;/&lt;年月&gt;/原文件名` 自动建目录归档。
+    </div>
+    <div class="form-group">
+      <label class="form-label">WebDAV 服务地址</label>
+      <input class="input" id="nasUrl" placeholder="例如 http://192.168.1.10:5005 或 https://nas.xxx.com:5006" />
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+      <div class="form-group">
+        <label class="form-label">账号</label>
+        <input class="input" id="nasUser" placeholder="NAS 用户名" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">密码</label>
+        <input class="input" id="nasPass" type="password" placeholder="WebDAV 密码" />
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">NAS 归档根目录名</label>
+      <input class="input" id="nasRoot" value="Aura归档" placeholder="Aura归档" />
+    </div>
+    <label class="chk-row"><input type="checkbox" id="nasAutoSync" checked /> 微信文件经 AI 分类后自动上传至 NAS</label>
+    <label class="chk-row"><input type="checkbox" id="nasAutoFree" /> 上传 NAS 成功后自动释放手机本地空间（查看/转发时自动流式拉回）</label>
+    <div id="nasTestResult" style="font-size:12px;color:#93C5FD;min-height:16px;"></div>
+    <div class="btn-row">
+      <button class="btn flex1" onclick="runNasTest()">
+        <span data-ico="bolt" data-size="13"></span>
+        <span>测试连接延迟</span>
+      </button>
+      <button class="btn emerald flex1" onclick="saveNasSettings()">
+        <span data-ico="check" data-size="13"></span>
+        <span>保存配置</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal 2: 新增隐私证照卡片 -->
+<div class="modal-mask" id="addCardModal" onclick="if(event.target===this)closeModal('addCardModal')">
+  <div class="modal-sheet">
+    <div class="card-hd">
+      <div class="card-title">
+        <span class="sec-icon violet" data-ico="shieldVault" data-size="15"></span>
+        <span>新增本地加密证照 / 税号</span>
+      </div>
+      <button class="btn sm" onclick="closeModal('addCardModal')">关闭</button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">证照类型</label>
+      <select class="input" id="vcType">
+        <option value="身份证">身份证</option>
+        <option value="企业开票税号">企业开票税号</option>
+        <option value="银行卡">银行卡</option>
+        <option value="护照/通行证">护照/通行证</option>
+        <option value="私人密钥/密码">私人密钥/密码</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">卡片名称</label>
+      <input class="input" id="vcLabel" placeholder="例如：本人身份证 / 公司专票税号" />
+    </div>
+    <div class="form-group">
+      <label class="form-label">核心号码 / 密钥</label>
+      <input class="input" id="vcNumber" placeholder="输入号码，仅加密保存在本机沙箱" />
+    </div>
+    <div class="form-group">
+      <label class="form-label">附加信息（选填，如开户行/有效期）</label>
+      <input class="input" id="vcExtra" placeholder="例如：招商银行苏州分行 / 有效期至2032.08" />
+    </div>
+    <button class="btn primary" onclick="submitVaultCard()">
+      <span data-ico="lock" data-size="13"></span>
+      <span>加密存入保险箱</span>
+    </button>
+  </div>
+</div>
+
+<!-- Modal 3: 物理级零外发隐私审计账本 & 脉冲省电状态 -->
+<div class="modal-mask" id="auditModal" onclick="if(event.target===this)closeModal('auditModal')">
+  <div class="modal-sheet">
+    <div class="card-hd">
+      <div class="card-title">
+        <span class="sec-icon emerald" data-ico="shieldVault" data-size="15"></span>
+        <span>端侧隐私审计账本 &amp; 脉冲省电</span>
+      </div>
+      <button class="btn sm" onclick="closeModal('auditModal')">关闭</button>
+    </div>
+    <div class="card card-focus-emerald" style="padding:11px;">
+      <div style="font-size:12px;font-weight:700;color:#6EE7B7;margin-bottom:4px;display:flex;align-items:center;gap:5px;">
+        <span data-ico="bolt" data-size="13"></span>
+        <span>脉冲唤醒省电引擎 (Pulse-Wake) 已激活</span>
+      </div>
+      <div style="font-size:11.5px;color:#CBD5E1;line-height:1.48;">
+        • 推理监听：<span class="num">127.0.0.1</span> 本地回环，公有云上传 <b>0 Bytes</b><br/>
+        • 后台休眠：退至后台空闲 <b>90 秒</b>自动卸载 <span class="num">1.5 GB</span> 模型内存，后台耗电 <b>0%</b>，亮屏回前台秒级热唤醒。
+      </div>
+      <div class="btn-row" style="margin-top:8px;">
+        <button class="btn sm" onclick="OS && OS.openNotificationAccessSettings()">
+          <span data-ico="bell" data-size="12"></span>
+          <span>开启通知栏离线静默捕获权限</span>
+        </button>
+      </div>
+    </div>
+    <div style="font-size:12px;font-weight:700;color:var(--sub);">最近本机操作审计流水</div>
+    <div id="auditLogList" style="display:flex;flex-direction:column;gap:6px;max-height:42vh;overflow-y:auto;"></div>
+  </div>
+</div>
+
+<!-- Modal 4: 3090 隐私脱敏透视协同网关设置 -->
+<div class="modal-mask" id="cloudModal" onclick="if(event.target===this)closeModal('cloudModal')">
+  <div class="modal-sheet">
+    <div class="card-hd">
+      <div class="card-title">
+        <span class="sec-icon violet" data-ico="shieldVault" data-size="15"></span>
+        <span>3090 私有算力脱敏协同设置</span>
+      </div>
+      <button class="btn sm" onclick="closeModal('cloudModal')">关闭</button>
+    </div>
+    <div style="font-size:11.5px;color:var(--sub);line-height:1.48;">
+      开启协同后，灵犀先在手机端<b>本地正则+语义脱敏</b>（自动将手机号、身份证、银行卡、邮箱替换为 <code>[PHONE_1]</code> 等占位符），再发往你的私有 RTX 3090 网关推理，返回结果在手机本地自动还原真实数值。
+    </div>
+    <div class="form-group">
+      <label class="form-label">私有算力网关 API Base URL（OpenAI 兼容）</label>
+      <input class="input" id="cloudUrlInput" placeholder="例如 https://your-gateway.example.com/v1" />
+    </div>
+    <div class="form-group">
+      <label class="form-label">Bearer API Key</label>
+      <input class="input" id="cloudKeyInput" type="password" placeholder="sk-..." />
+    </div>
+    <button class="btn primary" onclick="saveCloudConfig()">
+      <span data-ico="check" data-size="13"></span>
+      <span>保存网关配置</span>
+    </button>
+  </div>
+</div>
+
+<script src="./aura-icons.js"></script>
+<script>
+// Graceful vector icon helper if aura-icons.js is ever unavailable
+if (typeof window.auraIcon !== "function") {
+  window.auraIcon = function(name, size, extraClass) {
+    const px = Number(size) > 0 ? Number(size) : 16;
+    return `<svg width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" class="aura-svg ${extraClass || ''}"><circle cx="12" cy="12" r="8"/></svg>`;
+  };
+}
+function ico(name, size, cls) {
+  return window.auraIcon(name, size || 15, cls || "");
+}
+function hydrateStaticIcons(root) {
+  (root || document).querySelectorAll("[data-ico]").forEach(el => {
+    const name = el.getAttribute("data-ico");
+    const size = Number(el.getAttribute("data-size") || 15);
+    el.innerHTML = ico(name, size);
+  });
+}
+hydrateStaticIcons(document);
+
+const OS = window.PersonalOS || null;
+let modeInfo = { current: "1b", port: 18081, has1b: true, hasV4: false, notifGranted: false };
+try { if (OS && OS.getAvailableModes) modeInfo = JSON.parse(OS.getAvailableModes()); } catch (e) {}
+
+const urlPort = new URLSearchParams(location.search).get("port");
+const ACTIVE_PORT = Number(urlPort || modeInfo.port || 18081);
+const isV4 = modeInfo.current === "v4";
+const LOCAL_API = "http://127.0.0.1:" + ACTIVE_PORT + "/v1/chat/completions";
+const MODEL_NAME = isV4 ? "MiniCPM-V-4" : "MiniCPM5-1B";
+
+let appState = {
+  memories: [], packages: [], expenses: [], todos: [],
+  alarms: [], cards: [], files: [], audits: [], chatLog: [],
+  nasConfig: {}, monthlyBudget: 3000
+};
+let selectedFileCat = "全部";
+let selectedMemCat = "全部";
+let vaultUnlocked = false;
+let clipTimer = null;
+let clipRemainSec = 0;
+let activePendingPromise = null;
+let busy = false;
+let pendingImageDataUrl = null;
+let history = [];
+
+// Provenance registry for safe click binding across multiline raw texts
+let provenanceRegistry = {};
+let provSeq = 0;
+let currentOriginSource = null;
+
+// 3090 私有算力脱敏网关配置
+let cloudShieldOn = false;
+let cloudCfg = {
+  baseUrl: localStorage.getItem("aura_cloud_url") || "",
+  apiKey: localStorage.getItem("aura_cloud_key") || ""
+};
+
+document.getElementById("btn1b").className = "mode-btn" + (!isV4 ? " active" : "");
+document.getElementById("btnV4").className = "mode-btn" + (isV4 ? " active" : "");
+document.getElementById("camBtn").style.display = isV4 ? "flex" : "none";
+document.getElementById("engineBadge").textContent = isV4 ? "4B 视觉内核" : "1B · 44 tok/s";
+
+function nowHHMM() {
+  const d = new Date();
+  return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+}
+
+function getTimeGreeting() {
+  const h = new Date().getHours();
+  if (h >= 5 && h < 11) return "早上好";
+  if (h >= 11 && h < 14) return "中午好";
+  if (h >= 14 && h < 18) return "下午好";
+  return "晚上好";
+}
+
+function showAppToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.style.display = "block";
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => { t.style.display = "none"; }, 3400);
+}
+window.showAppToast = showAppToast;
+
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function shortStr(s, maxLen) {
+  const str = String(s || "").trim();
+  if (str.length <= maxLen) return str;
+  return str.slice(0, Math.max(4, maxLen - 1)) + "…";
+}
+
+function fmtBytes(b) {
+  const n = Number(b || 0);
+  if (n < 1024) return n + " B";
+  if (n < 1048576) return (n / 1024).toFixed(1) + " KB";
+  return (n / 1048576).toFixed(2) + " MB";
+}
+
+function fileIconNameForExt(ext) {
+  const e = String(ext || "").toLowerCase();
+  if (e === "pdf") return "filePdf";
+  if (e === "xlsx" || e === "xls" || e === "csv") return "fileSheet";
+  if (e === "zip" || e === "rar" || e === "7z" || e === "tar" || e === "gz") return "fileArchive";
+  return "fileDoc";
+}
+
+function switchCore(target) {
+  if (target === modeInfo.current) return;
+  if (target === "v4" && !modeInfo.hasV4) { showAppToast("未检测到 MiniCPM-V-4 视觉模型"); return; }
+  if (OS && OS.switchModel) OS.switchModel(target);
+}
+
+function switchTab(tab) {
+  closeModal("originModal");
+  const map = { focus: ["viewFocus","navFocus"], files: ["viewFiles","navFiles"], vault: ["viewVault","navVault"], chat: ["viewChat","navChat"] };
+  Object.keys(map).forEach(k => {
+    document.getElementById(map[k][0]).classList.toggle("active", k === tab);
+    document.getElementById(map[k][1]).classList.toggle("active", k === tab);
+  });
+  refreshAllViews();
+}
+
+function scrollToHomeSection(cardId) {
+  const el = document.getElementById(cardId);
+  if (!el) return;
+  el.scrollIntoView({ behavior: "smooth", block: "center" });
+  pulseSpotlight(el);
+}
+
+function closeModal(id) {
+  const m = document.getElementById(id);
+  if (m) m.classList.remove("show");
+}
+
+function loadState() {
+  if (!OS) return appState;
+  try { appState = JSON.parse(OS.getDashboardState()); } catch (e) {}
+  return appState;
+}
+
+// ====== Provenance Chip Builder & Deep-Link Engine ======
+function registerProvenance(srcObj) {
+  const key = "prov_" + (++provSeq);
+  provenanceRegistry[key] = srcObj;
+  return key;
+}
+
+function getSourceVisualMeta(src) {
+  const tp = String((src && src.type) || "").toLowerCase();
+  const pkg = String((src && src.pkg) || "").toLowerCase();
+  const lbl = String((src && src.label) || "");
+
+  if (tp === "wechat_file" || pkg === "com.tencent.mm" || lbl.includes("微信")) {
+    return { cls: "src-wechat", icon: "wechat" };
+  }
+  if (tp === "chat" || lbl.includes("灵犀对话")) {
+    return { cls: "src-chat", icon: "chatOrb" };
+  }
+  if (tp === "sms" || pkg.includes("mms") || lbl.includes("短信")) {
+    return { cls: "src-sms", icon: "sms" };
+  }
+  if (tp === "local_file" || tp === "file") {
+    return { cls: "src-file", icon: "fileDoc" };
+  }
+  if (tp === "system_calendar" || tp === "calendar") {
+    return { cls: "src-clock", icon: "calendar" };
+  }
+  if (tp === "system_clock" || tp === "system_timer" || tp === "alarm" || tp === "timer" || lbl.includes("时钟") || lbl.includes("闹钟")) {
+    return { cls: "src-clock", icon: "clock" };
+  }
+  if (tp === "notification" || lbl.includes("通知")) {
+    return { cls: "src-notif", icon: "bell" };
+  }
+  if (tp === "memory" || lbl.includes("记忆") || lbl.includes("保险箱")) {
+    return { cls: "src-clip", icon: "shieldVault" };
+  }
+  return { cls: "src-clip", icon: "clipboard" };
+}
+
+function renderSourceChip(srcObj, overrideLabel) {
+  const normalized = Object.assign({
+    type: "clipboard", label: "系统剪贴板", pkg: "", notifId: 0,
+    targetId: 0, rawText: "", highlight: "", time: ""
+  }, srcObj || {});
+  const meta = getSourceVisualMeta(normalized);
+  const displayLabel = overrideLabel || normalized.label || "本机提纯";
+  const key = registerProvenance(normalized);
+  return `<button type="button" class="src-chip ${meta.cls}" onclick="openProvenanceByKey('${key}', event)">${ico(meta.icon, 11)}<span>${esc(displayLabel)}</span>${ico("arrowUpRight", 11)}</button>`;
+}
+
+function openProvenanceByKey(key, ev) {
+  if (ev && ev.stopPropagation) ev.stopPropagation();
+  const src = provenanceRegistry[key];
+  if (src) openProvenance(src);
+}
+
+function pulseSpotlight(el) {
+  if (!el) return;
+  el.classList.remove("deeplink-spotlight");
+  void el.offsetWidth;
+  el.classList.add("deeplink-spotlight");
+  try { el.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {}
+  setTimeout(() => {
+    try { el.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {}
+  }, 60);
+  clearTimeout(el._spotTimer);
+  el._spotTimer = setTimeout(() => {
+    el.classList.remove("deeplink-spotlight");
+  }, 2650);
+}
+
+function highlightTextHtml(rawText, highlight, extraCandidates) {
+  const text = String(rawText || "（暂无原始文本记录）");
+  const candidates = [];
+  if (highlight) {
+    const h = String(highlight).trim();
+    if (h) {
+      candidates.push(h);
+      const noExt = h.replace(/\.[a-zA-Z0-9]{2,5}$/, "").trim();
+      if (noExt && noExt.length >= 2 && noExt !== h) candidates.push(noExt);
+    }
+  }
+  if (Array.isArray(extraCandidates)) {
+    extraCandidates.forEach(c => {
+      const s = String(c || "").trim();
+      if (s && s.length >= 2) candidates.push(s);
+    });
+  }
+
+  let matched = "";
+  for (const cand of candidates) {
+    if (cand && text.includes(cand)) {
+      matched = cand;
+      break;
+    }
+  }
+
+  if (!matched) {
+    const patterns = [
+      /\b\d{1,3}-\d{1,3}-\d{3,6}\b/,
+      /(?:¥|人民币|总金额[：:]?|金额[：:]?)\s*\d[\d,]*(?:\.\d+)?\s*(?:万元|元)?/,
+      /\d[\d,]*(?:\.\d+)?\s*(?:万元|元)/,
+      /B\d\s*层[^\n，。,；;]{1,16}/i,
+      /\d{4}年\d{1,2}月\d{1,2}日/
+    ];
+    for (const re of patterns) {
+      const m = text.match(re);
+      if (m && m[0]) { matched = m[0]; break; }
+    }
+  }
+
+  if (!matched) return esc(text);
+  const idx = text.indexOf(matched);
+  if (idx < 0) return esc(text);
+  return esc(text.slice(0, idx)) +
+    '<mark class="raw-hl">' + esc(matched) + '</mark>' +
+    esc(text.slice(idx + matched.length));
+}
+
+function resolveFriendlyAppName(src) {
+  const pkg = String((src && src.pkg) || "").toLowerCase();
+  const tp = String((src && src.type) || "").toLowerCase();
+  const lbl = String((src && src.label) || "");
+  if (pkg === "com.tencent.mm" || lbl.includes("微信")) return "微信";
+  if (pkg === "cmb.pb" || lbl.includes("招商银行") || lbl.includes("招行")) return "招商银行";
+  if (pkg === "com.eg.android.alipaygphone" || lbl.includes("支付宝")) return "支付宝";
+  if (pkg === "com.cainiao.wireless" || lbl.includes("菜鸟")) return "系统短信 / 菜鸟";
+  if (tp === "sms" || pkg.includes("mms") || lbl.includes("短信")) return "系统短信";
+  if (lbl.includes("·")) return lbl.split("·")[0].trim();
+  return "来源应用";
+}
+
+function copyPlainText(str, labelHint) {
+  const val = String(str || "").trim();
+  if (!val) { showAppToast("暂无可复制内容"); return; }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(val).then(() => {
+      showAppToast("已复制" + (labelHint || "关键信息") + "：" + shortStr(val, 22));
+    }).catch(() => fallbackCopyText(val, labelHint));
+  } else {
+    fallbackCopyText(val, labelHint);
+  }
+}
+
+function fallbackCopyText(val, labelHint) {
+  const ta = document.createElement("textarea");
+  ta.value = val;
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand("copy"); } catch (e) {}
+  document.body.removeChild(ta);
+  showAppToast("已复制" + (labelHint || "关键信息") + "：" + shortStr(val, 22));
+}
+
+function triggerNativeOriginJump() {
+  if (!currentOriginSource) return;
+  if (!OS || !OS.openSourceOrigin) {
+    showAppToast("当前预览环境暂未挂载原生跳转桥");
+    return;
+  }
+  try {
+    const r = JSON.parse(OS.openSourceOrigin(JSON.stringify(currentOriginSource)));
+    showAppToast((r && r.detail) ? r.detail : "已唤起原应用页面");
+  } catch (e) {
+    showAppToast("唤起来源应用异常: " + e.message);
+  }
+}
+
+function openOriginModalForFile(fileObj, srcObj) {
+  currentOriginSource = srcObj;
+  const meta = getSourceVisualMeta(srcObj);
+  document.getElementById("originModalIcon").innerHTML = ico(meta.icon, 15);
+  document.getElementById("originModalTitle").textContent = "文档原文精准定位预览";
+
+  const snippetText = (fileObj && fileObj.snippet) || srcObj.rawText || (fileObj && fileObj.summary) || "（该二进制归档文件暂无纯文本摘录，可直接调用系统应用打开原件）";
+  const extraCands = [];
+  if (fileObj && fileObj.summary) {
+    const moneyMatches = fileObj.summary.match(/(?:¥\s*)?\d[\d,]*(?:\.\d+)?\s*(?:万元|元)?/g) || [];
+    moneyMatches.forEach(m => { if (m.trim().length >= 2) extraCands.push(m.trim()); });
+  }
+  if (fileObj && fileObj.tags) {
+    fileObj.tags.split(/[,，、\s]+/).forEach(t => { if (t.length >= 2) extraCands.push(t); });
+  }
+  if (fileObj && fileObj.name) {
+    extraCands.push(fileObj.name.replace(/\.[a-zA-Z0-9]{2,5}$/, ""));
+  }
+
+  const fileId = Number((fileObj && fileObj.id) || srcObj.targetId || 0);
+  document.getElementById("originModalBody").innerHTML = `
+    <div class="origin-locator-box">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <span class="src-chip ${meta.cls}" style="pointer-events:none;">${ico(meta.icon, 11)}<span>${esc(srcObj.label || "微信转存文档")}</span></span>
+        <span class="num" style="font-size:11px;color:var(--sub);">${esc((fileObj && fileObj.time) || srcObj.time || "")}</span>
+      </div>
+      <div style="font-size:13px;font-weight:700;color:#F8FAFC;word-break:break-all;">
+        ${esc((fileObj && fileObj.name) || srcObj.highlight || "归档文档")}
+      </div>
+      ${(fileObj && fileObj.summary) ? `<div style="font-size:11.5px;color:#93C5FD;line-height:1.45;">AI 提纯摘要：${esc(fileObj.summary)}</div>` : ""}
+      <div style="font-size:11px;color:var(--muted);">原文提取正文定位（高亮处为核心命中条款/数值）：</div>
+      <div class="raw-quote-card" id="originQuoteScroll">${highlightTextHtml(snippetText, srcObj.highlight, extraCands)}</div>
+    </div>`;
+
+  document.getElementById("originModalActions").innerHTML = `
+    <button class="btn primary flex1" onclick="if(OS)OS.openOrShareFile(${fileId}, 'open');closeModal('originModal');">
+      ${ico("externalLink", 13)}
+      <span>调用系统应用直接打开原文件</span>
+    </button>
+    <button class="btn emerald" onclick="if(OS)OS.openOrShareFile(${fileId}, 'share');">
+      ${ico("wechat", 13)}
+      <span>转发回微信</span>
+    </button>`;
+
+  const modal = document.getElementById("originModal");
+  modal.classList.add("show");
+  setTimeout(() => {
+    const mk = modal.querySelector("mark.raw-hl");
+    if (mk) { try { mk.scrollIntoView({ block: "center" }); } catch (e) {} }
+  }, 40);
+}
+
+function openOriginModalForMessage(srcObj) {
+  currentOriginSource = srcObj;
+  const meta = getSourceVisualMeta(srcObj);
+  document.getElementById("originModalIcon").innerHTML = ico(meta.icon, 15);
+  document.getElementById("originModalTitle").textContent = "信息来源精准溯源卡";
+
+  const rawText = srcObj.rawText || srcObj.highlight || "（无原始文本快照）";
+  const hl = srcObj.highlight || "";
+  const appName = resolveFriendlyAppName(srcObj);
+  const canLaunchApp = !!(srcObj.pkg || srcObj.type === "sms" || srcObj.type === "notification" || Number(srcObj.notifId) > 0);
+
+  document.getElementById("originModalBody").innerHTML = `
+    <div class="origin-locator-box">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <span class="src-chip ${meta.cls}" style="pointer-events:none;">${ico(meta.icon, 11)}<span>${esc(srcObj.label || "本机捕获来源")}</span></span>
+        <span class="num" style="font-size:11px;color:var(--sub);">捕获时间 ${esc(srcObj.time || nowHHMM())}</span>
+      </div>
+      ${hl ? `<div style="font-size:11.5px;color:#A7F3D0;display:flex;align-items:center;gap:5px;">${ico("locate", 12)}<span>提纯命中关键项：<b class="num">${esc(hl)}</b></span></div>` : ""}
+      <div style="font-size:11px;color:var(--muted);">捕获时完整原文快照：</div>
+      <div class="raw-quote-card" id="originQuoteScroll">${highlightTextHtml(rawText, hl)}</div>
+    </div>`;
+
+  const jumpBtnHtml = canLaunchApp
+    ? `<button class="btn primary flex1" id="originJumpAppBtn" onclick="triggerNativeOriginJump()">
+         ${ico("externalLink", 13)}
+         <span>立即打开「${esc(appName)}」查看原消息</span>
+       </button>`
+    : (Number(srcObj.targetId) > 0 && srcObj.memFallback
+        ? `<button class="btn primary flex1" onclick="closeModal('originModal');openProvenance({type:'memory',targetId:${Number(srcObj.targetId)},label:'终身记忆库'})">
+             ${ico("locate", 13)}
+             <span>定位至记忆库档案原处</span>
+           </button>`
+        : "");
+
+  document.getElementById("originModalActions").innerHTML = `
+    ${jumpBtnHtml}
+    <button class="btn ${jumpBtnHtml ? '' : 'primary flex1'}" id="originCopyBtn" onclick='copyPlainText(${JSON.stringify(hl || rawText)}, "原文关键信息")'>
+      ${ico("copy", 13)}
+      <span>复制原文关键信息</span>
+    </button>`;
+
+  const modal = document.getElementById("originModal");
+  modal.classList.add("show");
+  setTimeout(() => {
+    const mk = modal.querySelector("mark.raw-hl");
+    if (mk) { try { mk.scrollIntoView({ block: "center" }); } catch (e) {} }
+  }, 40);
+}
+
+function openProvenance(sourceObj) {
+  if (!sourceObj) return;
+  const tp = String(sourceObj.type || "").toLowerCase();
+
+  // 1. 灵犀万能舱对话原处定位
+  if (tp === "chat") {
+    switchTab("chat");
+    const targetEl = ensureChatMsgRendered(sourceObj.targetId, sourceObj.rawText, sourceObj.time);
+    if (targetEl) {
+      pulseSpotlight(targetEl);
+      showAppToast("🎯 已精准定位至当时对话原处");
+    } else {
+      showAppToast("已打开灵犀万能舱对话流");
+    }
+    return;
+  }
+
+  // 2. 微信归档文件 / 本地导入文件 -> 跳转文件舱高亮卡片 + 打开文档原文精准定位预览
+  if (tp === "wechat_file" || tp === "local_file" || tp === "file") {
+    selectedFileCat = "全部";
+    const fSearch = document.getElementById("fileSearchInput");
+    if (fSearch) fSearch.value = "";
+    document.querySelectorAll("#fileCatPills .filter-pill").forEach(el => {
+      el.classList.toggle("active", el.textContent === "全部");
+    });
+    switchTab("files");
+
+    const files = appState.files || [];
+    let fileObj = files.find(f => Number(f.id) === Number(sourceObj.targetId));
+    if (!fileObj && sourceObj.highlight) {
+      fileObj = files.find(f => f.name === sourceObj.highlight);
+    }
+    if (!fileObj && files.length) fileObj = files[files.length - 1];
+
+    const cardEl = fileObj ? document.getElementById("file-card-" + fileObj.id) : null;
+    if (cardEl) pulseSpotlight(cardEl);
+    openOriginModalForFile(fileObj, sourceObj);
+    return;
+  }
+
+  // 3. 终身记忆库条目定位
+  if (tp === "memory") {
+    selectedMemCat = "全部";
+    const mSearch = document.getElementById("memSearchInput");
+    if (mSearch) mSearch.value = "";
+    document.querySelectorAll("#memCatPills .filter-pill").forEach(el => {
+      el.classList.toggle("active", el.textContent === "全部");
+    });
+    switchTab("vault");
+    const memEl = document.getElementById("mem-item-" + sourceObj.targetId);
+    if (memEl) {
+      pulseSpotlight(memEl);
+      showAppToast("🎯 已精准定位至隐私保险箱记忆原处");
+    }
+    return;
+  }
+
+  // 4. 小米原生系统时钟闹钟 / 倒计时 / 日历直达
+  if (tp === "system_clock" || tp === "system_timer" || tp === "system_calendar" || tp === "alarm" || tp === "timer" || tp === "calendar") {
+    if (OS && OS.openSourceOrigin) {
+      try {
+        const r = JSON.parse(OS.openSourceOrigin(JSON.stringify(sourceObj)));
+        showAppToast((r && r.detail) || "已打开小米系统时钟/日历对应页面");
+        return;
+      } catch (e) {}
+    }
+    showAppToast("正在唤起系统时钟：" + (sourceObj.highlight || sourceObj.label || ""));
+    return;
+  }
+
+  // 5. 通知栏 / 短信 / 剪贴板：若存在存活通知 PendingIntent 则秒级直达原会话，否则弹出原文高亮溯源卡
+  if (Number(sourceObj.notifId) > 0 && OS && OS.openSourceOrigin) {
+    try {
+      const probe = { type: "notif_probe", notifId: Number(sourceObj.notifId), pkg: "", label: sourceObj.label || "" };
+      const r = JSON.parse(OS.openSourceOrigin(JSON.stringify(probe)));
+      if (r && r.mode === "notification_intent") {
+        showAppToast("🎯 已直达原通知会话");
+        return;
+      }
+    } catch (e) {}
+  }
+  openOriginModalForMessage(sourceObj);
+}
+window.openProvenance = openProvenance;
+
+// ====== Normalization helpers so every existing & new item has rich sourceObj ======
+function buildParkingSource(m) {
+  if (m.sourceObj && m.sourceObj.type) {
+    const s = Object.assign({}, m.sourceObj);
+    if (!s.rawText) s.rawText = (m.title ? m.title + "：" : "") + (m.detail || "");
+    if (!s.highlight) s.highlight = m.detail || m.title || "";
+    if (s.type === "clipboard") { s.targetId = m.id; s.memFallback = true; }
+    return s;
+  }
+  return {
+    type: "memory",
+    label: "记忆库 · 停车档案" + (m.time ? " " + m.time : ""),
+    pkg: "",
+    notifId: 0,
+    targetId: m.id,
+    rawText: (m.title ? m.title + "：" : "") + (m.detail || ""),
+    highlight: m.detail || m.title || "",
+    time: m.time || ""
+  };
+}
+
+function buildPackageSource(p) {
+  if (p.sourceObj && p.sourceObj.type) {
+    const s = Object.assign({}, p.sourceObj);
+    if (!s.highlight) s.highlight = p.code || "";
+    if (!s.rawText) s.rawText = `【${p.station || "驿站"}】请凭取件码 ${p.code || ""} 取件。`;
+    return s;
+  }
+  return {
+    type: "sms",
+    label: "短信 · " + (p.station || "菜鸟驿站"),
+    pkg: "com.android.mms",
+    notifId: 0,
+    targetId: p.id || 0,
+    rawText: `【${p.station || "菜鸟驿站"}】您的${p.courier || ""}包裹已到站，请凭取件码 ${p.code || ""} 取件。`,
+    highlight: p.code || "",
+    time: p.time || ""
+  };
+}
+
+function buildFileSource(f) {
+  const raw = (f && f.sourceObj) || {};
+  const isLocal = raw.type === "local_file" || /本地/.test(f.source || "") || /本地/.test(raw.label || "");
+  const prefix = isLocal ? "本地导入" : "微信转存";
+  const dispName = shortStr(f.name || "归档文档", 14);
+  const label = (raw.label && raw.label.includes("·")) ? raw.label : (prefix + " · " + dispName);
+  return {
+    type: isLocal ? "local_file" : "wechat_file",
+    label: label,
+    pkg: isLocal ? "" : "com.tencent.mm",
+    notifId: 0,
+    targetId: Number(raw.targetId || f.id || 0),
+    rawText: f.snippet || raw.rawText || f.summary || f.name || "",
+    highlight: raw.highlight || f.name || "",
+    time: f.time || raw.time || ""
+  };
+}
+
+function buildExpenseSource(e) {
+  if (e.sourceObj && e.sourceObj.type) {
+    const s = Object.assign({}, e.sourceObj);
+    if (!s.highlight) s.highlight = String(e.amount || e.merchant || "");
+    if (!s.rawText) s.rawText = `${e.merchant || e.category || "消费"} 支出人民币 ${Number(e.amount || 0).toFixed(2)} 元`;
+    return s;
+  }
+  return {
+    type: "notification",
+    label: "账单提纯 · " + (e.merchant || e.category || "消费"),
+    pkg: "",
+    notifId: 0,
+    targetId: e.id || 0,
+    rawText: `${e.merchant || e.category || "消费"} 支出人民币 ${Number(e.amount || 0).toFixed(2)} 元${e.note ? "（" + e.note + "）" : ""}`,
+    highlight: Number(e.amount || 0).toFixed(2),
+    time: e.time || ""
+  };
+}
+
+function buildAlarmSystemSource(a) {
+  const act = String(a.actionType || "").toLowerCase();
+  const sysType = act === "timer" ? "system_timer" : (act === "calendar" ? "system_calendar" : "system_clock");
+  let clockTag = "小米系统时钟";
+  if (sysType === "system_timer") clockTag = "小米系统倒计时";
+  else if (sysType === "system_calendar") clockTag = "小米系统日历";
+  else if (a.hour != null && a.minute != null) {
+    clockTag += " · " + String(a.hour).padStart(2, "0") + ":" + String(a.minute).padStart(2, "0");
+  }
+  return {
+    type: sysType,
+    label: clockTag,
+    pkg: "com.android.deskclock",
+    notifId: 0,
+    targetId: Number(a.eventMs || a.id || 0),
+    rawText: a.desc || "",
+    highlight: a.desc || "",
+    time: a.time || ""
+  };
+}
+
+function buildTodoSource(t) {
+  if (t.sourceObj && t.sourceObj.type) {
+    const s = Object.assign({}, t.sourceObj);
+    if (!s.highlight) s.highlight = t.title || "";
+    if (!s.rawText) s.rawText = t.title + (t.due ? " (" + t.due + ")" : "");
+    return s;
+  }
+  return {
+    type: "clipboard",
+    label: "剪贴板提纯" + (t.time ? " · " + t.time : ""),
+    pkg: "",
+    notifId: 0,
+    targetId: t.id || 0,
+    rawText: (t.title || "") + (t.due ? "（截止：" + t.due + "）" : ""),
+    highlight: t.title || "",
+    time: t.time || ""
+  };
+}
+
+// ====== 渲染所有四大工作台 ======
+function refreshAllViews() {
+  loadState();
+  provenanceRegistry = {};
+  provSeq = 0;
+
+  const audits = appState.audits || [];
+  document.getElementById("auditCountText").textContent = "端侧零外发 · 审计 " + audits.length + " 条";
+
+  const files = appState.files || [];
+  const fb = document.getElementById("filesNavBadge");
+  if (files.length > 0) { fb.style.display = "block"; fb.textContent = files.length; }
+  else { fb.style.display = "none"; }
+
+  renderFocusView();
+  renderFilesView();
+  renderVaultView();
+}
+
+function renderFocusView() {
+  document.getElementById("heroGreeting").textContent = getTimeGreeting();
+
+  const pkgs = (appState.packages || []).filter(p => !p.picked);
+  const exps = appState.expenses || [];
+  const files = appState.files || [];
+  const totalExp = exps.reduce((s, x) => s + Number(x.amount || 0), 0);
+  const budget = Math.max(100, Number(appState.monthlyBudget || 3000));
+  const pct = Math.min(100, Math.round((totalExp / budget) * 100));
+  const syncedFilesCnt = files.filter(f => f.nasSynced).length;
+
+  // Bento Summary Tiles
+  document.getElementById("bentoPkgVal").textContent = pkgs.length + " 件";
+  document.getElementById("bentoPkgTrend").textContent = pkgs.length > 0
+    ? ("最新 " + (pkgs[pkgs.length - 1].code || "待取"))
+    : "全部已取完";
+
+  document.getElementById("bentoExpVal").textContent = "¥" + (totalExp >= 1000 ? totalExp.toFixed(0) : totalExp.toFixed(1));
+  document.getElementById("bentoExpBar").style.width = pct + "%";
+  document.getElementById("bentoExpTrend").textContent = "占预算 " + pct + "%";
+
+  document.getElementById("bentoFileVal").textContent = files.length + " 份";
+  document.getElementById("bentoFileTrend").textContent = syncedFilesCnt > 0
+    ? (syncedFilesCnt + " 份已存 NAS")
+    : (files.length > 0 ? "本机离线已归档" : "微信·NAS直通");
+
+  // 1. 动态停车计时焦点卡
+  const mems = (appState.memories || []).slice().reverse();
+  const parkMem = mems.find(m => m.category === "停车" || /停车|车位|地库/.test((m.title || "") + (m.detail || "")));
+  const parkCard = document.getElementById("parkingFocusCard");
+  if (parkMem) {
+    const rawTs = Number(parkMem.ts || (Number(parkMem.id) > 1e12 ? parkMem.id : 0));
+    let durBadge = "车位已锁定";
+    if (rawTs > 0) {
+      const elapsedMin = Math.max(1, Math.floor((Date.now() - rawTs) / 60000));
+      const hrs = Math.floor(elapsedMin / 60);
+      const mins = elapsedMin % 60;
+      durBadge = "已停 " + (hrs > 0 ? (hrs + " 小时 " + mins + " 分") : (mins + " 分钟"));
+    }
+    const pSrc = buildParkingSource(parkMem);
+    const secondaryVaultChip = pSrc.type !== "memory"
+      ? renderSourceChip({ type: "memory", label: "记忆库档案", targetId: parkMem.id, rawText: parkMem.detail, highlight: parkMem.title, time: parkMem.time })
+      : "";
+    parkCard.style.display = "block";
+    parkCard.innerHTML = `
+      <div class="card-hd" style="margin-bottom:6px;">
+        <div class="card-title">
+          <span class="sec-icon">${ico("car", 15)}</span>
+          <span>动态停车位置与计时</span>
+        </div>
+        <span class="badge num">${esc(durBadge)}</span>
+      </div>
+      <div class="parking-spot">${esc(parkMem.detail || parkMem.title)}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:7px;">
+        <div class="src-row" style="margin-top:0;">
+          ${renderSourceChip(pSrc)}
+          ${secondaryVaultChip}
+        </div>
+        <button class="btn sm" onclick="delItem('memories', ${parkMem.id})">${ico("check", 12)}<span>已取车归档</span></button>
+      </div>`;
+  } else {
+    parkCard.style.display = "none";
+  }
+
+  // 2. 待取快递焦点
+  document.getElementById("pkgBadge").textContent = pkgs.length + " 件待取";
+  const pkgEl = document.getElementById("pkgList");
+  if (!pkgs.length) {
+    pkgEl.className = "empty";
+    pkgEl.textContent = "暂无待取快递，复制驿站短信后点上方「提纯剪贴板/通知」或「模拟生活流」自动识别";
+  } else {
+    pkgEl.className = "";
+    pkgEl.innerHTML = pkgs.slice().reverse().map(p => {
+      const src = buildPackageSource(p);
+      return `<div class="item-row">
+        <div class="item-main">
+          <div class="pickup-code num">${esc(p.code)}</div>
+          <div style="font-size:11.5px;color:var(--sub);margin-top:1px;">${esc(p.station)} ${p.courier ? "· " + esc(p.courier) : ""}</div>
+          <div class="src-row">${renderSourceChip(src)}</div>
+        </div>
+        <button class="btn sm amber" style="align-self:center;" onclick="toggleItem('packages', ${p.id})">${ico("check", 12)}<span>已取件</span></button>
+      </div>`;
+    }).join("");
+  }
+
+  // 3. 最新归档文档速览焦点卡
+  const recFilesCard = document.getElementById("recentFilesFocusCard");
+  if (files.length > 0) {
+    recFilesCard.style.display = "block";
+    document.getElementById("recentFilesCountBtn").textContent = "全部 " + files.length + " 份";
+    const latestTwo = files.slice(-2).reverse();
+    document.getElementById("recentFilesFocusList").innerHTML = latestTwo.map(f => {
+      const fSrc = buildFileSource(f);
+      const iconKey = fileIconNameForExt(f.ext);
+      return `<div class="doc-focus-item">
+        <div class="doc-focus-top">
+          <span style="color:#6EE7B7;display:inline-flex;">${ico(iconKey, 16)}</span>
+          <span class="doc-focus-name">${esc(f.name)}</span>
+          <span class="badge">${esc(f.category || "归档文档")}</span>
+          ${f.nasSynced ? `<span class="badge green">${ico("cloudCheck", 11)}<span>NAS</span></span>` : ""}
+        </div>
+        <div class="doc-focus-sum">${f.aiPending ? "端侧 MiniCPM5-1B 正在离线阅读正文并生成摘要..." : esc(f.summary || "已离线提取正文归档")}</div>
+        <div class="src-row" style="margin-top:2px;">${renderSourceChip(fSrc)}</div>
+      </div>`;
+    }).join("");
+  } else {
+    recFilesCard.style.display = "none";
+  }
+
+  // 4. 隐私财务管家
+  document.getElementById("expBadge").textContent = "¥" + totalExp.toFixed(2);
+  document.getElementById("budgetUsedText").textContent = "本月已支 ¥" + totalExp.toFixed(2) + " (" + pct + "%)";
+  document.getElementById("budgetLimitText").textContent = "月度预算 ¥" + budget.toFixed(0);
+  const bBar = document.getElementById("budgetBar");
+  bBar.style.width = pct + "%";
+  bBar.className = "progress-fill" + (pct >= 85 ? " warn" : "");
+
+  const catTotals = {};
+  exps.forEach(e => { const c = e.category || "日常"; catTotals[c] = (catTotals[c] || 0) + Number(e.amount || 0); });
+  const catEntries = Object.entries(catTotals).sort((a,b) => b[1] - a[1]).slice(0, 4);
+  document.getElementById("expCatBars").innerHTML = catEntries.map(([c, v]) => {
+    const w = totalExp > 0 ? Math.max(6, Math.round((v / totalExp) * 100)) : 0;
+    return `<div class="cat-bar-row num">
+      <span class="cat-bar-label">${esc(c)}</span>
+      <div class="cat-bar-mini"><div style="width:${w}%"></div></div>
+      <span style="width:58px;text-align:right;">¥${v.toFixed(1)}</span>
+    </div>`;
+  }).join("");
+
+  const expEl = document.getElementById("expList");
+  if (!exps.length) {
+    expEl.className = "empty";
+    expEl.textContent = "暂无记账，可在灵犀万能舱说“记一笔星巴克拿铁32元”";
+  } else {
+    expEl.className = "";
+    expEl.innerHTML = exps.slice(-5).reverse().map(e => {
+      const src = buildExpenseSource(e);
+      return `<div class="item-row">
+        <div class="item-main">
+          <div style="font-size:13px;font-weight:700;color:#F1F5F9;">${esc(e.merchant || e.note || e.category)}</div>
+          <div style="font-size:11px;color:var(--sub);margin-top:1px;">${esc(e.category)} ${e.time ? "· " + esc(e.time) : ""}</div>
+          <div class="src-row">${renderSourceChip(src)}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:7px;align-self:center;">
+          <span class="num" style="font-weight:800;color:#6EE7B7;font-size:13.5px;">¥${Number(e.amount).toFixed(2)}</span>
+          <button class="btn sm" onclick="delItem('expenses', ${e.id})" aria-label="删除">${ico("close", 11)}</button>
+        </div>
+      </div>`;
+    }).join("");
+  }
+
+  // 5. 系统闹钟与待办清单
+  const todos = appState.todos || [];
+  const alarms = appState.alarms || [];
+  document.getElementById("todoBadge").textContent = todos.filter(t => !t.done).length + " 项待办";
+  const tdEl = document.getElementById("todoList");
+  if (!todos.length && !alarms.length) {
+    tdEl.className = "empty";
+    tdEl.textContent = "暂无待办或系统闹钟，可对灵犀说“定个明早7点半闹钟”";
+  } else {
+    tdEl.className = "";
+    const alarmHtml = alarms.slice(-3).reverse().map(a => {
+      const sysSrc = buildAlarmSystemSource(a);
+      let chipsHtml = "";
+      if (a.sourceObj && a.sourceObj.type === "chat") {
+        chipsHtml = renderSourceChip(a.sourceObj) + renderSourceChip(sysSrc);
+      } else if (a.sourceObj && a.sourceObj.type && !String(a.sourceObj.type).startsWith("system_")) {
+        chipsHtml = renderSourceChip(a.sourceObj) + renderSourceChip(sysSrc);
+      } else {
+        chipsHtml = renderSourceChip((a.sourceObj && a.sourceObj.type) ? a.sourceObj : sysSrc);
+      }
+      return `<div class="item-row">
+        <div class="item-main">
+          <div style="font-size:12.8px;font-weight:600;color:#BAE6FD;display:flex;align-items:center;gap:6px;">
+            ${ico(sysSrc.type === "system_calendar" ? "calendar" : "clock", 14)}
+            <span>${esc(a.desc)}</span>
+          </div>
+          <div class="src-row">${chipsHtml}</div>
+        </div>
+        <span class="num" style="font-size:10.5px;color:var(--muted);align-self:center;">${esc(a.time || "")}</span>
+      </div>`;
+    }).join("");
+
+    const todoHtml = todos.slice().reverse().map(t => {
+      const tSrc = buildTodoSource(t);
+      return `<div class="item-row">
+        <div class="item-main">
+          <div style="font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px;${t.done ? 'text-decoration:line-through;color:var(--muted)' : 'color:#F1F5F9'}">
+            <span style="color:${t.done ? '#34D399' : '#94A3B8'};display:inline-flex;">${ico(t.done ? "checkSquare" : "box", 14)}</span>
+            <span>${esc(t.title)}</span>
+            ${t.due ? '<span style="font-size:11px;color:#FBBF24">(' + esc(t.due) + ')</span>' : ""}
+          </div>
+          <div class="src-row">${renderSourceChip(tSrc)}</div>
+        </div>
+        <div style="display:flex;gap:5px;align-self:center;">
+          <button class="btn sm" onclick="toggleItem('todos', ${t.id})">${t.done ? "撤回" : "完成"}</button>
+          <button class="btn sm" onclick="delItem('todos', ${t.id})">${ico("close", 11)}</button>
+        </div>
+      </div>`;
+    }).join("");
+    tdEl.innerHTML = alarmHtml + todoHtml;
+  }
+}
+
+function promptBudget() {
+  const cur = appState.monthlyBudget || 3000;
+  const val = prompt("设置月度消费预算 (元)：", cur);
+  if (val && !isNaN(Number(val)) && OS) {
+    OS.updateMonthlyBudget(Number(val));
+    refreshAllViews();
+    showAppToast("已更新月度预算为 ¥" + Number(val));
+  }
+}
+
+// ====== Tab 2: 微信全文件归档与 NAS 联动 ======
+function setFileCat(cat) {
+  selectedFileCat = cat;
+  document.querySelectorAll("#fileCatPills .filter-pill").forEach(el => {
+    el.classList.toggle("active", el.textContent === cat);
+  });
+  renderFilesView();
+}
+
+function renderFilesView() {
+  const cfg = appState.nasConfig || {};
+  const hasNas = !!(cfg.url && cfg.url.trim());
+  const nasBadge = document.getElementById("nasStatusBadge");
+  nasBadge.innerHTML = hasNas
+    ? `${ico("cloudCheck", 12)}<span>NAS已就绪</span>`
+    : `${ico("folderNas", 12)}<span>纯本机归档</span>`;
+
+  const allFiles = (appState.files || []).slice().reverse();
+  const syncedCnt = allFiles.filter(f => f.nasSynced).length;
+  const freedBytes = allFiles.filter(f => f.localFreed).reduce((s, f) => s + Number(f.bytes || 0), 0);
+  document.getElementById("fileStatsBar").innerHTML =
+    `<span style="display:inline-flex;align-items:center;gap:4px;">${ico("folderNas", 12)}已归档 ${allFiles.length} 份</span>` +
+    `<span style="display:inline-flex;align-items:center;gap:4px;">${ico("cloudCheck", 12)}NAS同步 ${syncedCnt} 份</span>` +
+    `<span style="display:inline-flex;align-items:center;gap:4px;">${ico("sparkle", 12)}已释空间 ${fmtBytes(freedBytes)}</span>`;
+
+  const q = (document.getElementById("fileSearchInput").value || "").trim().toLowerCase();
+  const filtered = allFiles.filter(f => {
+    if (selectedFileCat !== "全部" && f.category !== selectedFileCat) return false;
+    if (!q) return true;
+    const hay = ((f.name || "") + " " + (f.summary || "") + " " + (f.tags || "") + " " + (f.category || "") + " " + (f.snippet || "")).toLowerCase();
+    return hay.includes(q);
+  });
+
+  const box = document.getElementById("fileCardsContainer");
+  if (!filtered.length) {
+    box.innerHTML = `<div class="card"><div class="empty">暂无匹配归档文件。点击上方「模拟微信转入Word合同」立即体验端侧 1B 自动读正文、分类摘要与 NAS 归档全流程。</div></div>`;
+    return;
+  }
+
+  box.innerHTML = filtered.map(f => {
+    const ext = (f.ext || "bin").toLowerCase();
+    const iconName = fileIconNameForExt(ext);
+    const tags = (f.tags || "").split(/[,，、\s]+/).filter(Boolean).slice(0, 4);
+    const fSrc = buildFileSource(f);
+    const pKey = registerProvenance(fSrc);
+    const storageLine = f.nasSynced
+      ? `<span style="color:#6EE7B7;display:inline-flex;align-items:center;gap:4px;">${ico("cloudCheck", 12)}已归档 NAS：${esc(f.nasPath)}</span> ${f.localFreed ? '<span class="badge green">已释手机空间</span>' : ''}`
+      : `<span style="color:var(--sub);display:inline-flex;align-items:center;gap:4px;">${ico("shieldVault", 12)}手机加密沙箱存储 (${fmtBytes(f.bytes)})</span>`;
+
+    return `<div class="file-card" id="file-card-${f.id}">
+      <div class="file-top">
+        <div class="ext-icon ${esc(ext)}">
+          ${ico(iconName, 16)}
+          <span>${esc(ext.slice(0,4))}</span>
+        </div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:13.5px;font-weight:700;word-break:break-all;">${esc(f.name)}</div>
+          <div style="font-size:11px;color:var(--sub);margin-top:3px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span class="badge">${esc(f.category || "待分类")}</span>
+            <span class="num">${fmtBytes(f.bytes)}</span>
+            <span>· ${esc(f.source || "微信")} · ${esc(f.time || "")}</span>
+          </div>
+        </div>
+      </div>
+      <div class="file-summary">${f.aiPending ? "端侧 MiniCPM5-1B 正在离线阅读正文并生成摘要..." : esc(f.summary)}</div>
+      ${tags.length ? `<div class="tag-list">${tags.map(t => `<span class="tag-chip">#${esc(t)}</span>`).join("")}</div>` : ""}
+      <div style="font-size:11px;line-height:1.4;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+        <div>${storageLine}</div>
+        <button type="button" class="src-chip ${getSourceVisualMeta(fSrc).cls}" onclick="openOriginModalForFileById(${f.id}, '${pKey}')">${ico("locate", 11)}<span>原文摘录预览</span>${ico("arrowUpRight", 11)}</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn sm" onclick="OS && OS.openOrShareFile(${f.id}, 'open')">${ico("externalLink", 12)}<span>打开</span></button>
+        <button class="btn sm" onclick="OS && OS.openOrShareFile(${f.id}, 'share')">${ico("wechat", 12)}<span>转发微信</span></button>
+        <button class="btn sm emerald" onclick="triggerNasSync(${f.id})">${ico("cloud", 12)}<span>${f.nasSynced ? "重传NAS" : "传NAS"}</span></button>
+        ${(f.nasSynced && !f.localFreed) ? `<button class="btn sm amber" onclick="freePhoneCopy(${f.id})">${ico("refresh", 12)}<span>释空间</span></button>` : ""}
+        <button class="btn sm" onclick="delItem('files', ${f.id})">${ico("trash", 12)}</button>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+function openOriginModalForFileById(fileId, pKey) {
+  const f = (appState.files || []).find(x => Number(x.id) === Number(fileId));
+  const src = provenanceRegistry[pKey] || (f ? buildFileSource(f) : null);
+  if (f && src) openOriginModalForFile(f, src);
+}
+
+// 端侧 1B 极速 3 字段 JSON Schema 自动文件分类与摘要管线
+const FILE_AI_SCHEMA = {
+  type: "object",
+  properties: {
+    category: {
+      type: "string",
+      enum: ["合同协议", "财务票据", "项目方案", "个人证照", "学习资料", "媒体与压缩包"]
+    },
+    summary: { type: "string" },
+    tags: { type: "string" }
+  },
+  required: ["category", "summary", "tags"],
+  additionalProperties: false
+};
+
+async function processPendingFiles() {
+  if (!OS) return;
+  if (activePendingPromise) return activePendingPromise;
+
+  activePendingPromise = (async () => {
+    loadState();
+    const pendings = (appState.files || []).filter(f => f.aiPending);
+    if (!pendings.length) return;
+
+    for (const f of pendings) {
+      showAppToast("端侧 1B 正在离线解析《" + f.name.slice(0, 14) + "》...");
+      const promptText = `文件名：${f.name}\n提取内容预览：${(f.snippet || "").slice(0, 900)}`;
+      let meta = { category: "合同协议", summary: "已离线归档文件：" + f.name, tags: (f.ext || "文件") + ",归档" };
+      try {
+        const res = await fetch(LOCAL_API, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model: MODEL_NAME,
+            temperature: 0.1,
+            max_tokens: 180,
+            chat_template_kwargs: { enable_thinking: false },
+            response_format: { type: "json_schema", json_schema: { name: "file_meta", strict: true, schema: FILE_AI_SCHEMA } },
+            messages: [
+              {
+                role: "system",
+                content: "你是端侧文件归档专家。根据文件名和正文预览，输出JSON：\n- category: 只能从[合同协议, 财务票据, 项目方案, 个人证照, 学习资料, 媒体与压缩包]选最匹配的一项\n- summary: 用一句精炼中文概括文档核心信息（如有甲方乙方、金额、日期请务必保留，45字以内）\n- tags: 3个中文检索关键词，用逗号分隔"
+              },
+              { role: "user", content: promptText }
+            ]
+          })
+        });
+        const data = await res.json();
+        const parsed = JSON.parse(data.choices[0].message.content);
+        if (parsed && parsed.category && parsed.summary) meta = parsed;
+      } catch (e) {}
+
+      OS.updateFileAiMeta(f.id, meta.category, meta.summary, meta.tags || "");
+      refreshAllViews();
+      showAppToast("已自动归入「" + meta.category + "」");
+
+      const cfg = (appState.nasConfig || {});
+      if (cfg.url && cfg.autoSync) {
+        OS.syncFileToNasAsync(f.id);
+      }
+    }
+    refreshAllViews();
+  })();
+
+  try {
+    return await activePendingPromise;
+  } finally {
+    activePendingPromise = null;
+  }
+}
+
+window.onExternalIntake = function() {
+  switchTab("files");
+  refreshAllViews();
+  processPendingFiles();
+};
+
+window.onNasSyncResult = function(ok, msg) {
+  refreshAllViews();
+  showAppToast(ok ? ("NAS 同步完成: " + msg) : ("NAS 同步失败: " + msg));
+};
+
+function simulateWeChatDocx() {
+  if (!OS) return Promise.resolve();
+  OS.createSimulatedWeChatDocx();
+  refreshAllViews();
+  return processPendingFiles();
+}
+
+function onLocalFileSelected(ev) {
+  const file = ev.target.files && ev.target.files[0];
+  if (!file || !OS) return;
+  if (file.size > 25 * 1024 * 1024) {
+    showAppToast("大文件建议直接从系统文件管理『分享 → 转存至灵犀 Aura』流式零拷贝导入");
+    ev.target.value = "";
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    OS.importPickedLocalFile(file.name, reader.result);
+    refreshAllViews();
+    processPendingFiles();
+  };
+  reader.readAsDataURL(file);
+  ev.target.value = "";
+}
+
+function triggerNasSync(fileId) {
+  loadState();
+  const cfg = appState.nasConfig || {};
+  if (!cfg.url) { openNasModal(); showAppToast("请先填写你的私有 NAS WebDAV 地址"); return; }
+  showAppToast("正在上传至私有 NAS...");
+  OS && OS.syncFileToNasAsync(fileId);
+}
+
+function freePhoneCopy(fileId) {
+  if (!OS) return;
+  const r = JSON.parse(OS.freeLocalFileCopy(fileId));
+  if (r.ok) {
+    refreshAllViews();
+    showAppToast("已释放手机本地副本，点击『打开/转发』可随时从 NAS 秒级拉回");
+  } else {
+    showAppToast(r.error || "释放失败");
+  }
+}
+
+function openNasModal() {
+  loadState();
+  const cfg = appState.nasConfig || {};
+  document.getElementById("nasUrl").value = cfg.url || "";
+  document.getElementById("nasUser").value = cfg.user || "";
+  document.getElementById("nasPass").value = cfg.pass || "";
+  document.getElementById("nasRoot").value = cfg.rootFolder || "Aura归档";
+  document.getElementById("nasAutoSync").checked = cfg.autoSync !== false;
+  document.getElementById("nasAutoFree").checked = !!cfg.autoFree;
+  document.getElementById("nasTestResult").textContent = "";
+  document.getElementById("nasModal").classList.add("show");
+}
+
+function runNasTest() {
+  if (!OS) return;
+  const u = document.getElementById("nasUrl").value.trim();
+  const usr = document.getElementById("nasUser").value.trim();
+  const pwd = document.getElementById("nasPass").value;
+  const el = document.getElementById("nasTestResult");
+  el.style.color = "#93C5FD";
+  el.textContent = "正在发起 WebDAV PROPFIND 握手探测...";
+  setTimeout(() => {
+    try {
+      const r = JSON.parse(OS.testNasConnection(u, usr, pwd));
+      if (r.ok) {
+        el.style.color = "#6EE7B7";
+        el.textContent = "NAS 握手成功！HTTP " + r.http_code + " · 响应延迟 " + r.latency_ms + " ms";
+      } else {
+        el.style.color = "#FDA4AF";
+        el.textContent = "连接未通过：" + (r.error || "请检查地址与端口");
+      }
+    } catch (e) {
+      el.style.color = "#FDA4AF";
+      el.textContent = "测试异常：" + e.message;
+    }
+  }, 40);
+}
+
+function saveNasSettings() {
+  if (!OS) return;
+  OS.saveNasConfig(
+    document.getElementById("nasUrl").value.trim(),
+    document.getElementById("nasUser").value.trim(),
+    document.getElementById("nasPass").value,
+    document.getElementById("nasRoot").value.trim() || "Aura归档",
+    document.getElementById("nasAutoSync").checked,
+    document.getElementById("nasAutoFree").checked
+  );
+  closeModal("nasModal");
+  refreshAllViews();
+  showAppToast("私有 NAS WebDAV 配置已保存");
+}
+
+// ====== Tab 3: 生物识别证照保险箱 & 终身记忆 CRM ======
+function unlockVault() {
+  if (!OS) { window.onBiometricResult(true); return; }
+  OS.requestBiometricUnlock();
+}
+
+window.onBiometricResult = function(ok) {
+  if (ok) {
+    vaultUnlocked = true;
+    refreshAllViews();
+    showAppToast("生物识别验证通过，证照保险箱已解锁");
+  } else {
+    showAppToast("已取消或未通过生物验证");
+  }
+};
+
+function lockVault() {
+  vaultUnlocked = false;
+  refreshAllViews();
+  showAppToast("证照保险箱已重新锁定");
+}
+
+function openAddCardModal() {
+  document.getElementById("vcLabel").value = "";
+  document.getElementById("vcNumber").value = "";
+  document.getElementById("vcExtra").value = "";
+  document.getElementById("addCardModal").classList.add("show");
+}
+
+function submitVaultCard() {
+  const tp = document.getElementById("vcType").value;
+  const lb = document.getElementById("vcLabel").value.trim();
+  const num = document.getElementById("vcNumber").value.trim();
+  const ex = document.getElementById("vcExtra").value.trim();
+  if (!lb || !num) { showAppToast("请填写卡片名称和号码"); return; }
+  OS && OS.saveVaultCard(tp, lb, num, ex);
+  closeModal("addCardModal");
+  refreshAllViews();
+  showAppToast("已加密存入本机保险箱");
+}
+
+function seedDemoVaultCard() {
+  if (!OS) return;
+  OS.saveVaultCard("企业开票税号", "苏州灵犀智能专票税号", "91320594MA27X8901K", "开户行：招商银行苏州工业园区支行");
+  refreshAllViews();
+  showAppToast("已填入演示专票税号卡，可测试 30 秒自毁复制");
+}
+
+function copyVaultSecret(label, secret) {
+  if (OS) OS.copySecureSecret(label, secret);
+  clipRemainSec = 30;
+  const banner = document.getElementById("clipCountdownBanner");
+  const tick = () => {
+    if (clipRemainSec <= 0) {
+      banner.style.display = "none";
+      clearInterval(clipTimer);
+      showAppToast("30 秒已到，系统剪贴板敏感号码已自动销毁");
+      return;
+    }
+    banner.style.display = "block";
+    banner.textContent = "已复制《" + label + "》· 剪贴板将在 " + clipRemainSec + " 秒后自动清空防偷读";
+    clipRemainSec--;
+  };
+  clearInterval(clipTimer);
+  tick();
+  clipTimer = setInterval(tick, 1000);
+}
+
+function setMemCat(cat) {
+  selectedMemCat = cat;
+  document.querySelectorAll("#memCatPills .filter-pill").forEach(el => {
+    el.classList.toggle("active",
+      el.textContent === cat ||
+      (cat === "人脉" && el.textContent.includes("人脉")) ||
+      (cat === "停车" && el.textContent.includes("停车")) ||
+      (cat === "收纳" && el.textContent.includes("收纳")) ||
+      (cat === "健康" && el.textContent.includes("健康")) ||
+      (cat === "备忘" && el.textContent.includes("备忘"))
+    );
+  });
+  renderVaultView();
+}
+
+function renderVaultView() {
+  const lockBadge = document.getElementById("vaultLockBadge");
+  lockBadge.innerHTML = vaultUnlocked
+    ? `${ico("unlock", 11)}<span>已解锁</span>`
+    : `${ico("lock", 11)}<span>已锁定</span>`;
+  document.getElementById("vaultLockedArea").style.display = vaultUnlocked ? "none" : "block";
+  document.getElementById("vaultUnlockedArea").style.display = vaultUnlocked ? "block" : "none";
+
+  if (vaultUnlocked) {
+    const cards = (appState.cards || []).slice().reverse();
+    const listEl = document.getElementById("vaultCardsList");
+    if (!cards.length) {
+      listEl.innerHTML = `<div class="empty">保险箱暂无卡片，点击上方「新增证照/税号」或「填入演示税号卡」</div>`;
+    } else {
+      listEl.innerHTML = cards.map(c => `
+        <div class="vault-secret-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:13px;font-weight:700;color:#C7D2FE;">${esc(c.label)}</span>
+            <span class="badge purple">${esc(c.type)}</span>
+          </div>
+          <div class="secret-mono num">${esc(c.number)}</div>
+          ${c.extra ? `<div style="font-size:11px;color:var(--sub);margin-bottom:7px;">${esc(c.extra)}</div>` : ""}
+          <div class="btn-row">
+            <button class="btn sm primary" onclick='copyVaultSecret(${JSON.stringify(c.label)}, ${JSON.stringify(c.number)})'>${ico("copy", 12)}<span>安全复制 (30s自毁)</span></button>
+            <button class="btn sm" onclick="delItem('cards', ${c.id})">${ico("trash", 12)}<span>删除</span></button>
+          </div>
+        </div>`).join("");
+    }
+  }
+
+  // 终身记忆库（每一项具备 id="mem-item-${m.id}" 支持精准溯源高亮）
+  const mems = (appState.memories || []).slice().reverse();
+  document.getElementById("memBadge").textContent = mems.length + " 条记忆";
+  const mq = (document.getElementById("memSearchInput").value || "").trim().toLowerCase();
+  const fm = mems.filter(m => {
+    if (selectedMemCat !== "全部" && m.category !== selectedMemCat) return false;
+    if (!mq) return true;
+    return ((m.title || "") + " " + (m.detail || "") + " " + (m.category || "")).toLowerCase().includes(mq);
+  });
+  const memEl = document.getElementById("memList");
+  if (!fm.length) {
+    memEl.className = "empty";
+    memEl.textContent = "暂无匹配记忆，对灵犀说“记住王总不吃香菜，微信号 wang_ai”";
+  } else {
+    memEl.className = "";
+    memEl.innerHTML = fm.map(m => {
+      const hasExtSrc = m.sourceObj && m.sourceObj.type && m.sourceObj.type !== "memory";
+      return `<div class="item-row" id="mem-item-${m.id}">
+        <div class="item-main">
+          <div style="font-size:13px;font-weight:700;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span class="badge">${esc(m.category)}</span>
+            <span>${esc(m.title)}</span>
+          </div>
+          <div style="font-size:12px;color:#CBD5E1;margin-top:3px;line-height:1.45;">${esc(m.detail)}</div>
+          ${hasExtSrc ? `<div class="src-row">${renderSourceChip(m.sourceObj)}</div>` : ""}
+        </div>
+        <button class="btn sm" style="align-self:center;" onclick="delItem('memories', ${m.id})">${ico("close", 11)}</button>
+      </div>`;
+    }).join("");
+  }
+}
+
+function openAuditModal() {
+  loadState();
+  const audits = (appState.audits || []).slice().reverse();
+  const el = document.getElementById("auditLogList");
+  if (!audits.length) {
+    el.innerHTML = `<div class="empty">暂无审计记录</div>`;
+  } else {
+    el.innerHTML = audits.map(a => `
+      <div style="font-size:11.5px;padding:6px 8px;background:rgba(255,255,255,0.03);border-radius:8px;border-left:2px solid #10B981;">
+        <span class="num" style="color:#6EE7B7;margin-right:6px;">[${esc(a.time)}]</span>
+        <span style="color:#E2E8F0;">${esc(a.event)}</span>
+      </div>`).join("");
+  }
+  document.getElementById("auditModal").classList.add("show");
+}
+
+function toggleItem(col, id) { if (OS) OS.toggleItem(col, id); refreshAllViews(); }
+function delItem(col, id) { if (OS) OS.deleteItem(col, id); refreshAllViews(); }
+
+// ====== 剪贴板/通知栏 4字段 JSON Schema 极速离线提纯 + 完整来源溯源 ======
+const TRIAGE_SCHEMA = {
+  type: "object",
+  properties: {
+    kind: { type: "string", enum: ["package", "expense", "memory", "todo", "ignore"] },
+    key_info: { type: "string" },
+    amount: { type: "number" },
+    detail: { type: "string" }
+  },
+  required: ["kind", "key_info", "amount", "detail"],
+  additionalProperties: false
+};
+
+async function classifyTextWith1B(rawText) {
+  const res = await fetch(LOCAL_API, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: MODEL_NAME,
+      temperature: 0.1,
+      max_tokens: 160,
+      chat_template_kwargs: { enable_thinking: false },
+      response_format: { type: "json_schema", json_schema: { name: "triage", strict: true, schema: TRIAGE_SCHEMA } },
+      messages: [
+        {
+          role: "system",
+          content: "你是手机端侧信息提纯器。将输入短信或文本归入 kind 并输出JSON：\n- 快递取件码: kind=\"package\", key_info=取件码(如5-2-3018), amount=0, detail=驿站名与快递公司\n- 消费扣款账单: kind=\"expense\", key_info=商户名, amount=消费数字金额, detail=消费分类(餐饮/交通/购物/生活)\n- 停车位/收纳/重要备忘: kind=\"memory\", key_info=简短标题(停车请含'停车位'), amount=0, detail=位置或详情\n- 待办约定: kind=\"todo\", key_info=待办事项, amount=0, detail=截止时间\n- 无关广告: kind=\"ignore\", key_info=\"\", amount=0, detail=\"\""
+        },
+        { role: "user", content: rawText }
+      ]
+    })
+  });
+  const data = await res.json();
+  return JSON.parse(data.choices[0].message.content);
+}
+
+function buildClipboardSourceObj(clipText) {
+  const clip = String(clipText || "").trim();
+  const tagMatch = clip.match(/^【([^】]{1,16})】/);
+  let type = "clipboard";
+  let label = "系统剪贴板 · " + nowHHMM();
+  let pkg = "";
+  if (tagMatch) {
+    const hdr = tagMatch[1];
+    if (/菜鸟|驿站|丰巢|顺丰|京东|中通|圆通|韵达|极兔|邮政/.test(hdr)) {
+      type = "sms";
+      label = "剪贴板 · " + hdr + "短信";
+      pkg = "com.android.mms";
+    } else if (/招商银行|招行/.test(hdr)) {
+      type = "sms";
+      label = "剪贴板 · 招商银行短信";
+      pkg = "cmb.pb";
+    } else if (/支付宝/.test(hdr)) {
+      type = "notification";
+      label = "剪贴板 · 支付宝账单";
+      pkg = "com.eg.android.AlipayGphone";
+    } else if (/微信/.test(hdr)) {
+      type = "notification";
+      label = "剪贴板 · 微信消息";
+      pkg = "com.tencent.mm";
+    } else {
+      type = "sms";
+      label = "剪贴板 · " + hdr + "短信";
+      pkg = "com.android.mms";
+    }
+  }
+  return {
+    type, label, pkg, notifId: 0, targetId: 0,
+    rawText: clip, highlight: "", time: nowHHMM()
+  };
+}
+
+function applyTriagedItem(obj, baseSource) {
+  if (!OS || !obj || obj.kind === "ignore") return null;
+  const src = Object.assign({
+    type: "clipboard", label: "系统剪贴板", pkg: "", notifId: 0,
+    targetId: 0, rawText: "", highlight: "", time: nowHHMM()
+  }, baseSource || {});
+
+  if (obj.kind === "package" && obj.key_info) {
+    if (!src.highlight || !src.rawText.includes(src.highlight)) src.highlight = obj.key_info;
+    const srcJson = JSON.stringify(src);
+    if (OS.addPackageWithSource) OS.addPackageWithSource(obj.key_info, obj.detail || "驿站", "", srcJson);
+    else OS.addPackage(obj.key_info, obj.detail || "驿站", "");
+    return "识别取件码 " + obj.key_info;
+  }
+
+  if (obj.kind === "expense" && Number(obj.amount) > 0) {
+    const amtFixed = Number(obj.amount).toFixed(2);
+    const amtStr = String(obj.amount);
+    if (!src.highlight) {
+      if (src.rawText && src.rawText.includes(amtFixed)) src.highlight = amtFixed;
+      else if (src.rawText && src.rawText.includes(amtStr)) src.highlight = amtStr;
+      else src.highlight = obj.key_info || amtStr;
+    }
+    const srcJson = JSON.stringify(src);
+    if (OS.recordExpenseWithSource) OS.recordExpenseWithSource(Number(obj.amount), obj.detail || "日常", obj.key_info || "消费", "", srcJson);
+    else OS.recordExpense(Number(obj.amount), obj.detail || "日常", obj.key_info || "消费", "");
+    return "自动记账 ¥" + amtFixed + " (" + obj.key_info + ")";
+  }
+
+  if (obj.kind === "memory" && (obj.key_info || obj.detail)) {
+    const cat = /车|地库/.test((obj.key_info || "") + (obj.detail || "")) ? "停车" : "备忘";
+    if (!src.highlight) {
+      if (src.rawText && obj.detail && src.rawText.includes(obj.detail)) src.highlight = obj.detail;
+      else if (src.rawText && obj.key_info && src.rawText.includes(obj.key_info)) src.highlight = obj.key_info;
+      else src.highlight = obj.detail || obj.key_info || "";
+    }
+    const srcJson = JSON.stringify(src);
+    if (OS.saveMemoryWithSource) OS.saveMemoryWithSource(cat, obj.key_info || "随手记忆", obj.detail || obj.key_info, srcJson);
+    else OS.saveMemory(cat, obj.key_info || "随手记忆", obj.detail || obj.key_info);
+    return "存入记忆：" + (obj.key_info || obj.detail);
+  }
+
+  if (obj.kind === "todo" && obj.key_info) {
+    if (!src.highlight) src.highlight = obj.key_info;
+    const srcJson = JSON.stringify(src);
+    if (OS.addTodoWithSource) OS.addTodoWithSource(obj.key_info, obj.detail || "", srcJson);
+    else OS.addTodo(obj.key_info, obj.detail || "");
+    return "加入待办：" + obj.key_info;
+  }
+  return null;
+}
+
+async function triageClipboardAndInbox() {
+  if (!OS) return;
+  const btn = document.getElementById("btnTriage");
+  btn.disabled = true;
+  btn.innerHTML = `${ico("refresh", 14)}<span>端侧提纯中...</span>`;
+  try {
+    const queue = [];
+    const clip = (OS.readClipboardText() || "").trim();
+    if (clip && clip.length >= 4 && clip !== window._lastClip) {
+      window._lastClip = clip;
+      queue.push({ text: clip, source: buildClipboardSourceObj(clip) });
+    }
+    try {
+      const notifs = JSON.parse(OS.drainPendingNotifications() || "[]");
+      notifs.forEach(n => {
+        const raw = ((n.title ? n.title + "：" : "") + (n.text || "")).trim();
+        if (!raw) return;
+        const isSms = n.pkg === "com.android.mms" || String(n.pkg || "").includes("mms");
+        const appLbl = n.appName || (isSms ? "系统短信" : "通知");
+        const titlePart = n.title ? (" · " + String(n.title).slice(0, 10)) : "";
+        queue.push({
+          text: raw,
+          source: {
+            type: isSms ? "sms" : "notification",
+            label: appLbl + titlePart,
+            pkg: n.pkg || "",
+            notifId: Number(n.id || 0),
+            targetId: 0,
+            rawText: raw,
+            highlight: "",
+            time: n.time || nowHHMM()
+          }
+        });
+      });
+    } catch (e) {}
+
+    if (!queue.length) {
+      showAppToast("剪贴板或通知队列暂无新内容，可先复制短信或点『模拟生活流』");
+      return;
+    }
+    const logs = [];
+    for (const item of queue.slice(0, 5)) {
+      const r = await classifyTextWith1B(item.text);
+      const msg = applyTriagedItem(r, item.source);
+      if (msg) logs.push(msg);
+    }
+    refreshAllViews();
+    showAppToast(logs.length ? logs.join(" | ") : "未发现需归档的取件码/账单/车位");
+  } catch (e) {
+    showAppToast("提纯异常: " + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = `${ico("clipboard", 14)}<span>提纯剪贴板/通知</span>`;
+  }
+}
+
+async function simulateLifeStream() {
+  const nowStr = nowHHMM();
+  const samples = [
+    {
+      text: "【菜鸟驿站】您的顺丰包裹已到苏州中心星悦汇驿站，请凭取件码 7-3-2094 取件。",
+      source: {
+        type: "sms",
+        label: "短信 · 菜鸟驿站",
+        pkg: "com.android.mms",
+        notifId: 0,
+        targetId: 0,
+        rawText: "【菜鸟驿站】您的顺丰包裹已到苏州中心星悦汇驿站，请凭取件码 7-3-2094 取件。",
+        highlight: "7-3-2094",
+        time: nowStr
+      }
+    },
+    {
+      text: "【招商银行】您尾号8821卡12月13日12:25在山姆会员商店消费人民币268.50元。",
+      source: {
+        type: "notification",
+        label: "通知 · 招商银行",
+        pkg: "cmb.pb",
+        notifId: 0,
+        targetId: 0,
+        rawText: "【招商银行】您尾号8821卡12月13日12:25在山姆会员商店消费人民币268.50元。",
+        highlight: "268.50",
+        time: "12:25"
+      }
+    },
+    {
+      text: "刚把车停在苏州中心商场地下 B2 层 C区 108 号车位，靠近3号客梯。",
+      source: {
+        type: "clipboard",
+        label: "剪贴板 · 停车备忘",
+        pkg: "",
+        notifId: 0,
+        targetId: 0,
+        rawText: "刚把车停在苏州中心商场地下 B2 层 C区 108 号车位，靠近3号客梯。",
+        highlight: "B2 层 C区 108 号车位",
+        time: nowStr
+      }
+    }
+  ];
+  const btn = document.getElementById("btnSim");
+  btn.disabled = true;
+  const t0 = performance.now();
+  try {
+    for (let i = 0; i < samples.length; i++) {
+      btn.innerHTML = `${ico("refresh", 14)}<span>提纯 (${i+1}/3)...</span>`;
+      const parsed = await classifyTextWith1B(samples[i].text);
+      applyTriagedItem(parsed, samples[i].source);
+      refreshAllViews();
+    }
+    const sec = ((performance.now() - t0) / 1000).toFixed(2);
+    showAppToast(`3 条生活流离线提纯完毕 (共耗时 ${sec}s)，点击每项来源标签可一键溯源`);
+  } catch (e) {
+    showAppToast("模拟失败: " + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = `${ico("sparkle", 14)}<span>模拟生活流</span>`;
+  }
+}
+
+// ====== Tab 4: 灵犀万能舱 + 对话历史持久化 & 溯源锚点 + 3090 隐私脱敏透视镜 ======
+function toggleCloudShield() {
+  if (isV4) { showAppToast("4B 视觉模式下固定使用手机端侧离线多模态推理"); return; }
+  cloudShieldOn = !cloudShieldOn;
+  const btn = document.getElementById("shieldBtn");
+  btn.classList.toggle("on", cloudShieldOn);
+  document.getElementById("shieldIcon").innerHTML = ico(cloudShieldOn ? "shieldVault" : "bolt", 13);
+  document.getElementById("shieldLabel").textContent = cloudShieldOn ? "3090 隐私脱敏协同已开启" : "纯端侧离线推理";
+  showAppToast(cloudShieldOn ? "已开启本地隐私脱敏透视镜 -> 3090 私有网关协同" : "已切回 100% 手机端侧离线推理");
+}
+
+function openCloudConfigModal() {
+  document.getElementById("cloudUrlInput").value = cloudCfg.baseUrl;
+  document.getElementById("cloudKeyInput").value = cloudCfg.apiKey;
+  document.getElementById("cloudModal").classList.add("show");
+}
+
+function saveCloudConfig() {
+  cloudCfg.baseUrl = document.getElementById("cloudUrlInput").value.trim().replace(/\/+$/, "");
+  cloudCfg.apiKey = document.getElementById("cloudKeyInput").value.trim();
+  localStorage.setItem("aura_cloud_url", cloudCfg.baseUrl);
+  localStorage.setItem("aura_cloud_key", cloudCfg.apiKey);
+  closeModal("cloudModal");
+  showAppToast("私有算力网关配置已更新");
+}
+
+function maskSensitiveText(text) {
+  const map = {};
+  let idxPhone = 1, idxId = 1, idxCard = 1, idxMail = 1;
+  let masked = String(text || "");
+  masked = masked.replace(/\b\d{6}(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\d{3}[\dXx]\b/g, m => {
+    const token = `[IDCARD_${idxId++}]`; map[token] = m; return token;
+  });
+  masked = masked.replace(/(?<!\d)(1[3-9]\d{9})(?!\d)/g, m => {
+    const token = `[PHONE_${idxPhone++}]`; map[token] = m; return token;
+  });
+  masked = masked.replace(/\b([3-6]\d{14,18})\b/g, m => {
+    const token = `[BANKCARD_${idxCard++}]`; map[token] = m; return token;
+  });
+  masked = masked.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, m => {
+    const token = `[EMAIL_${idxMail++}]`; map[token] = m; return token;
+  });
+  return { masked, map, count: Object.keys(map).length };
+}
+
+function unmaskSensitiveText(text, map) {
+  let out = String(text || "");
+  Object.keys(map || {}).forEach(token => {
+    out = out.split(token).join(map[token]);
+  });
+  return out;
+}
+
+const AGENT_TOOLS = [
+  {
+    type: "function",
+    function: {
+      name: "save_memory",
+      description: "当用户要求记住某事（停车位置、物品收纳、人脉喜好忌口、健康备忘）时保存",
+      parameters: {
+        type: "object",
+        properties: {
+          category: { type: "string", enum: ["停车", "收纳", "人脉", "健康", "备忘"] },
+          title: { type: "string" },
+          detail: { type: "string" }
+        },
+        required: ["category", "title", "detail"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "record_expense",
+      description: "当用户提到花钱、买东西、记账时记录消费金额",
+      parameters: {
+        type: "object",
+        properties: {
+          amount: { type: "number" },
+          category: { type: "string" },
+          merchant: { type: "string" }
+        },
+        required: ["amount", "category", "merchant"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "add_package",
+      description: "记录快递取件码",
+      parameters: {
+        type: "object",
+        properties: {
+          pickup_code: { type: "string" },
+          station: { type: "string" }
+        },
+        required: ["pickup_code", "station"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "add_todo",
+      description: "添加待办事项",
+      parameters: {
+        type: "object",
+        properties: {
+          title: { type: "string" },
+          due_time: { type: "string" }
+        },
+        required: ["title"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "system_alarm",
+      description: "设置手机真实系统闹钟或倒计时。定闹钟填 action_type='alarm' 和 hour(0-23), minute(0-59)；倒计时填 action_type='timer' 和 seconds",
+      parameters: {
+        type: "object",
+        properties: {
+          action_type: { type: "string", enum: ["alarm", "timer"] },
+          hour: { type: "integer" },
+          minute: { type: "integer" },
+          seconds: { type: "integer" },
+          label: { type: "string" }
+        },
+        required: ["action_type", "label"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "get_phone_status",
+      description: "查询当前手机电量、内存、存储空间与系统时间",
+      parameters: { type: "object", properties: {} }
+    }
+  }
+];
+
+function runNativeTool(name, args, sourceObj) {
+  if (!OS) return { error: "PersonalOS unavailable" };
+  try {
+    const mkSrc = (hl) => JSON.stringify(Object.assign({
+      type: "chat", label: "灵犀对话 · " + nowHHMM(), pkg: "",
+      notifId: 0, targetId: 0, rawText: "", time: nowHHMM()
+    }, sourceObj || {}, { highlight: hl || (sourceObj && sourceObj.highlight) || "" }));
+
+    if (name === "save_memory") {
+      const cat = args.category || "备忘";
+      const title = args.title || "备忘";
+      const detail = args.detail || "";
+      const sJson = mkSrc(detail || title);
+      return JSON.parse(OS.saveMemoryWithSource ? OS.saveMemoryWithSource(cat, title, detail, sJson) : OS.saveMemory(cat, title, detail));
+    }
+    if (name === "record_expense") {
+      const amt = Number(args.amount || 0);
+      const cat = args.category || "日常";
+      const merch = args.merchant || "";
+      const sJson = mkSrc(String(amt || merch));
+      return JSON.parse(OS.recordExpenseWithSource ? OS.recordExpenseWithSource(amt, cat, merch, "", sJson) : OS.recordExpense(amt, cat, merch, ""));
+    }
+    if (name === "add_package") {
+      const code = args.pickup_code || "";
+      const st = args.station || "驿站";
+      const sJson = mkSrc(code);
+      return JSON.parse(OS.addPackageWithSource ? OS.addPackageWithSource(code, st, "", sJson) : OS.addPackage(code, st, ""));
+    }
+    if (name === "add_todo") {
+      const title = args.title || "";
+      const due = args.due_time || "";
+      const sJson = mkSrc(title);
+      return JSON.parse(OS.addTodoWithSource ? OS.addTodoWithSource(title, due, sJson) : OS.addTodo(title, due));
+    }
+    if (name === "system_alarm") {
+      const act = args.action_type || "alarm";
+      const hr = Number(args.hour ?? 8);
+      const min = Number(args.minute ?? 0);
+      const sec = Number(args.seconds ?? 0);
+      const lbl = args.label || "灵犀提醒";
+      const sJson = mkSrc(lbl);
+      return JSON.parse(OS.systemActionWithSource ? OS.systemActionWithSource(act, hr, min, sec, lbl, sJson) : OS.systemAction(act, hr, min, sec, lbl));
+    }
+    if (name === "get_phone_status") return JSON.parse(OS.getPhoneStatus());
+  } catch (e) { return { error: e.message }; }
+  return { error: "unknown tool " + name };
+}
+
+function buildPersonalMemorySnapshot() {
+  const st = loadState();
+  const lines = [];
+  if (st.memories && st.memories.length) {
+    lines.push("【已存私人记忆】" + st.memories.map(m => `${m.title}:${m.detail}`).join("；"));
+  }
+  const unpicked = (st.packages || []).filter(p => !p.picked);
+  if (unpicked.length) {
+    lines.push("【待取快递】" + unpicked.map(p => `取件码${p.code}(${p.station})`).join("；"));
+  }
+  if (st.expenses && st.expenses.length) {
+    const sum = st.expenses.reduce((s, x) => s + Number(x.amount || 0), 0);
+    lines.push(`【账本总额 ¥${sum.toFixed(2)} / 预算 ¥${st.monthlyBudget || 3000}】最近：` + st.expenses.slice(-5).map(e => `${e.merchant || e.category}¥${e.amount}`).join("，"));
+  }
+  if (st.files && st.files.length) {
+    lines.push("【已归档微信/文档库】" + st.files.slice(-8).map(f => `《${f.name}》[${f.category}]摘要:${f.summary}${f.nasSynced ? "(已存NAS:" + f.nasPath + ")" : ""}`).join("；"));
+  }
+  const undone = (st.todos || []).filter(t => !t.done);
+  if (undone.length) {
+    lines.push("【待办事项】" + undone.map(t => t.title + (t.due ? "(" + t.due + ")" : "")).join("；"));
+  }
+  return lines.length ? lines.join("\n") : "（当前记忆与文件库暂空）";
+}
+
+// 初始化快捷提问芯片
+const chipsEl = document.getElementById("quickChips");
+const chipList = isV4
+  ? [
+      ["camera", "拍小票/发票自动记账", "请识别图片里的商户名称、消费总金额和日期，帮我整理成账单摘要。"],
+      ["heart", "拍药盒看用法禁忌", "请识别药盒上的药品名称、每日用法用量和注意事项。"],
+      ["fileDoc", "拍合同提取核心条款", "请提取图中合同的甲乙方、金额与关键截止日期。"]
+    ]
+  : [
+      ["fileDoc", "查王总采购合同金额?", "王总发我的采购合同总金额和交付截止日期是多少？"],
+      ["car", "我车停哪了?", "我刚才把车停在哪个车位了？"],
+      ["wallet", "记账瑞幸 18.5元", "帮我记一笔账：刚买瑞幸生椰拿铁花了 18.5 元"],
+      ["clock", "定明早7:30闹钟", "帮我定一个早上 7 点 30 分的系统闹钟，标签叫早起晨跑"],
+      ["shieldVault", "脱敏测试(含手机号)", "请帮我给王总(手机 13812345678，身份证 320501199005123456)拟一条采购合同尾款确认短信"],
+      ["bolt", "查手机电量与存储", "查看一下我现在手机的电量、可用内存和剩余存储空间"]
+    ];
+chipList.forEach(([iconKey, label, promptText]) => {
+  const s = document.createElement("span");
+  s.className = "chip";
+  s.innerHTML = `${ico(iconKey, 12)}<span>${esc(label)}</span>`;
+  s.onclick = () => {
+    if (label.includes("脱敏测试") && !cloudShieldOn) toggleCloudShield();
+    if (isV4 && !pendingImageDataUrl) {
+      document.getElementById("chatInput").value = promptText;
+      document.getElementById("fileInput").click();
+    } else {
+      document.getElementById("chatInput").value = promptText;
+      sendChat();
+    }
+  };
+  chipsEl.appendChild(s);
+});
+
+const chatEl = document.getElementById("chat");
+let localMsgFallbackSeq = 1;
+
+function addMsg(role, text, imgUrl, msgId, metaStr) {
+  const finalId = msgId || ("init-" + (localMsgFallbackSeq++));
+  const existing = document.getElementById("chat-msg-" + finalId);
+  if (existing) return { box: existing, textSpan: existing.querySelector(".msg-text") || existing };
+
+  const d = document.createElement("div");
+  d.className = "msg " + (role === "user" ? "user" : "bot");
+  d.id = "chat-msg-" + finalId;
+  if (imgUrl) {
+    const im = document.createElement("img");
+    im.className = "chat-thumb";
+    im.src = imgUrl;
+    d.appendChild(im);
+  }
+  const span = document.createElement("span");
+  span.className = "msg-text";
+  span.textContent = text;
+  d.appendChild(span);
+  if (metaStr) {
+    const meta = document.createElement("div");
+    meta.className = "meta num";
+    meta.textContent = metaStr;
+    d.appendChild(meta);
+  }
+  chatEl.appendChild(d);
+  chatEl.scrollTop = chatEl.scrollHeight;
+  return { box: d, textSpan: span };
+}
+
+function renderWelcomeBubble() {
+  addMsg("bot", isV4
+    ? "MiniCPM-V-4 离线隐私视觉舱已就绪。点击左下角相机图标拍发票、证件、合同、药盒，全程 0 字节上传云端。"
+    : "你好！我是灵犀 Aura v3.1 端侧私人外脑。\n• 已打通微信全文件归档与私有 NAS，可直接询问已归档合同里的金额与条款\n• 支持一句话记账、记车位、记人脉、设小米系统真实闹钟，所有生成条目在首页均支持一键溯源回跳至本条对话\n• 点击上方可开启「3090 隐私脱敏协同」，体验敏感号段本地遮蔽透视",
+    null, "welcome");
+}
+
+function initChatHistoryFromState() {
+  loadState();
+  chatEl.innerHTML = "";
+  renderWelcomeBubble();
+  const saved = Array.isArray(appState.chatLog) ? appState.chatLog : [];
+  history = [];
+  saved.forEach(m => {
+    if (!m || !m.text) return;
+    const role = m.role === "user" ? "user" : "bot";
+    addMsg(role, m.text, null, m.id, role === "bot" ? (m.meta || m.time || "") : "");
+    history.push({ role: role === "user" ? "user" : "assistant", content: m.text });
+  });
+}
+
+function ensureChatMsgRendered(targetId, fallbackText, fallbackTime) {
+  if (targetId) {
+    let el = document.getElementById("chat-msg-" + targetId);
+    if (el) return el;
+    loadState();
+    const saved = Array.isArray(appState.chatLog) ? appState.chatLog : [];
+    saved.forEach(m => {
+      if (m && m.id && !document.getElementById("chat-msg-" + m.id)) {
+        addMsg(m.role === "user" ? "user" : "bot", m.text || "", null, m.id, m.role === "bot" ? (m.meta || "") : "");
+      }
+    });
+    el = document.getElementById("chat-msg-" + targetId);
+    if (el) return el;
+    if (fallbackText) {
+      const created = addMsg("user", fallbackText, null, targetId, fallbackTime || "");
+      return created.box;
+    }
+  }
+  if (fallbackText) {
+    const allUser = Array.from(chatEl.querySelectorAll(".msg.user"));
+    const found = allUser.reverse().find(node => (node.textContent || "").includes(fallbackText));
+    if (found) return found;
+  }
+  return null;
+}
+
+function clearChatLogUI() {
+  if (OS && OS.clearChatHistory) {
+    try { OS.clearChatHistory(); } catch (e) {}
+  }
+  history = [];
+  chatEl.innerHTML = "";
+  renderWelcomeBubble();
+  showAppToast("已清空灵犀对话记录");
+}
+
+document.getElementById("chatInput").addEventListener("keydown", ev => {
+  if (ev.key === "Enter" && !ev.shiftKey) {
+    ev.preventDefault();
+    sendChat();
+  }
+});
+
+function onFilePicked(ev) {
+  const file = ev.target.files && ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      const maxSide = 896;
+      let w = img.width, h = img.height;
+      if (w > maxSide || h > maxSide) {
+        if (w >= h) { h = Math.round(h * maxSide / w); w = maxSide; }
+        else { w = Math.round(w * maxSide / h); h = maxSide; }
+      }
+      const cv = document.createElement("canvas");
+      cv.width = w; cv.height = h;
+      cv.getContext("2d").drawImage(img, 0, 0, w, h);
+      pendingImageDataUrl = cv.toDataURL("image/jpeg", 0.84);
+      document.getElementById("previewImg").src = pendingImageDataUrl;
+      document.getElementById("previewLabel").textContent = `已压缩至 ${w}×${h} · 端侧视觉零外发`;
+      document.getElementById("imgPreviewBar").style.display = "flex";
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+  ev.target.value = "";
+}
+
+function clearImage() {
+  pendingImageDataUrl = null;
+  document.getElementById("imgPreviewBar").style.display = "none";
+}
+
+async function sendChat() {
+  if (busy) return;
+  const inp = document.getElementById("chatInput");
+  const text = inp.value.trim();
+  if (!text && !pendingImageDataUrl) return;
+  inp.value = "";
+  const attachedImg = pendingImageDataUrl;
+  clearImage();
+
+  const userMsgId = Date.now();
+  const botMsgId = userMsgId + 1;
+  const chatTime = nowHHMM();
+  const userDisplay = text || "（识别此图片）";
+
+  addMsg("user", userDisplay, attachedImg, userMsgId);
+  if (OS && OS.appendChatHistory) {
+    try { OS.appendChatHistory(userMsgId, "user", userDisplay, chatTime); } catch (e) {}
+  }
+
+  const bot = addMsg("bot", "思考中...", null, botMsgId);
+  busy = true;
+  document.getElementById("sendBtn").disabled = true;
+  const t0 = performance.now();
+  let finalMetaText = "";
+
+  const chatSourceBase = {
+    type: "chat",
+    label: "灵犀对话 · " + chatTime,
+    pkg: "",
+    notifId: 0,
+    targetId: userMsgId,
+    rawText: userDisplay,
+    highlight: userDisplay,
+    time: chatTime
+  };
+
+  try {
+    if (isV4) {
+      const userContent = attachedImg
+        ? [{ type: "image_url", image_url: { url: attachedImg } }, { type: "text", text: text || "请详细提取图片中的关键文字与信息。" }]
+        : (text || "你好");
+      const res = await fetch(LOCAL_API, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: MODEL_NAME, stream: false, temperature: 0.2, max_tokens: 512,
+          messages: [
+            { role: "system", content: "你是运行在用户小米手机本地的隐私视觉助手，请准确提取图中文字、金额、关键条款并简洁作答。" },
+            { role: "user", content: userContent }
+          ]
+        })
+      });
+      const d = await res.json();
+      bot.textSpan.textContent = d.choices[0].message.content || "";
+      const sec = ((performance.now() - t0) / 1000).toFixed(2);
+      finalMetaText = `端侧 4B 视觉离线完成 · 耗时 ${sec}s`;
+      const meta = document.createElement("div");
+      meta.className = "meta num";
+      meta.textContent = finalMetaText;
+      bot.box.appendChild(meta);
+    } else if (cloudShieldOn) {
+      // ====== 3090 隐私脱敏透视镜模式 ======
+      const snapshot = buildPersonalMemorySnapshot();
+      const maskSnap = maskSensitiveText(snapshot);
+      const maskUser = maskSensitiveText(text);
+      const mergedMap = Object.assign({}, maskSnap.map, maskUser.map);
+      const totalMasked = maskSnap.count + maskUser.count;
+
+      const lens = document.createElement("div");
+      lens.className = "mask-lens";
+      lens.textContent = `脱敏透视镜已拦截并遮蔽 ${totalMasked} 处敏感实体\n发往网关载荷：${maskUser.masked}`;
+      bot.box.insertBefore(lens, bot.textSpan);
+
+      if (!cloudCfg.baseUrl) {
+        openCloudConfigModal();
+        throw new Error("请先在「脱敏网关设置」中填写你的私有 OpenAI 兼容网关地址");
+      }
+
+      const res = await fetch(cloudCfg.baseUrl + "/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + cloudCfg.apiKey
+        },
+        body: JSON.stringify({
+          model: "MiniCPM5-1B",
+          temperature: 0.3,
+          max_tokens: 512,
+          chat_template_kwargs: { enable_thinking: false },
+          messages: [
+            {
+              role: "system",
+              content: "你是灵犀私人助理。若上下文中出现 [PHONE_1]、[IDCARD_1] 等隐私占位符，请在回复原样保留该占位符，手机端会自动在本地还原。\n用户背景摘要：\n" + maskSnap.masked
+            },
+            { role: "user", content: maskUser.masked }
+          ]
+        })
+      });
+      if (!res.ok) throw new Error("私有网关返回 HTTP " + res.status);
+      const d = await res.json();
+      const rawReply = (d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || "";
+      bot.textSpan.textContent = unmaskSensitiveText(rawReply, mergedMap);
+      const sec = ((performance.now() - t0) / 1000).toFixed(2);
+      finalMetaText = `3090 脱敏协同完成 · 本地已还原真实信息 · 耗时 ${sec}s`;
+      const meta = document.createElement("div");
+      meta.className = "meta num";
+      meta.textContent = finalMetaText;
+      bot.box.appendChild(meta);
+    } else {
+      // ====== 100% 手机端侧 1B 极速 Agent 模式 ======
+      const sysPrompt =
+        "你是运行在用户小米14手机本地的私人外脑「灵犀 Aura」。\n" +
+        "以下是手机实时记忆与归档文件索引（若用户询问合同、金额、车位、快递、账单，直接根据下方数据秒答，严禁编造）：\n" +
+        buildPersonalMemorySnapshot() + "\n\n" +
+        "规则：\n" +
+        "1. 仅当用户明确要求【新记住某事、新记一笔账、新增快递、设闹钟/倒计时、加待办、查手机电量存储】时才调用对应工具。\n" +
+        "2. 当用户只是提问查询时，严禁调用写入工具，直接用简洁温暖的中文回答。";
+
+      const isActionIntent = /(记住|记下|帮我记|停在|放在|花[了]?|消费|买[了]?|记账|记一笔|取件码|闹钟|倒计时|提醒我|待办|电量|内存|存储)/.test(text);
+      const isPureQuery = /(\?|？|哪|多少|什么|几个|有吗|查一下|讲了啥|内容|金额|交付)/.test(text) && !/(闹钟|倒计时|提醒我|电量|内存|存储)/.test(text);
+
+      const messages = [{ role: "system", content: sysPrompt }, ...history.slice(-4), { role: "user", content: text }];
+      const reqBody = {
+        model: MODEL_NAME, temperature: 0.2, max_tokens: 384,
+        chat_template_kwargs: { enable_thinking: false },
+        messages
+      };
+      if (isActionIntent || !isPureQuery) {
+        reqBody.tools = AGENT_TOOLS;
+        reqBody.tool_choice = "auto";
+      }
+
+      const r1 = await fetch(LOCAL_API, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(reqBody)
+      });
+      const d1 = await r1.json();
+      const msg1 = d1.choices[0].message;
+
+      if (msg1.tool_calls && msg1.tool_calls.length > 0) {
+        messages.push(msg1);
+        for (const tc of msg1.tool_calls) {
+          let fnArgs = {};
+          try { fnArgs = typeof tc.function.arguments === "string" ? JSON.parse(tc.function.arguments) : tc.function.arguments; } catch (e) {}
+          const result = runNativeTool(tc.function.name, fnArgs, chatSourceBase);
+
+          const pill = document.createElement("div");
+          pill.className = "tool-pill";
+          pill.innerHTML = `${ico("bolt", 12)}<span>已执行端侧动作 ${esc(tc.function.name)}(${esc(JSON.stringify(fnArgs))})</span>`;
+          bot.box.insertBefore(pill, bot.textSpan);
+
+          messages.push({ role: "tool", tool_call_id: tc.id, name: tc.function.name, content: JSON.stringify(result) });
+        }
+        refreshAllViews();
+
+        const r2 = await fetch(LOCAL_API, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model: MODEL_NAME, temperature: 0.2, max_tokens: 260,
+            chat_template_kwargs: { enable_thinking: false },
+            messages
+          })
+        });
+        const d2 = await r2.json();
+        const ans = d2.choices[0].message.content || "已为你妥善记录并同步至今日焦点。";
+        bot.textSpan.textContent = ans;
+        history.push({ role: "user", content: text }, { role: "assistant", content: ans });
+      } else {
+        // 确定性兜底：若用户明确要求记账/取件码/记车位/待办，但端侧 1B 未触发 tool_calls，自动用结构化 1B Schema 落盘并绑定对话溯源
+        const isExplicitRecordCmd = !isPureQuery && /(记一笔|记账|帮我记|取件码|记住|停在)/.test(text);
+        if (isExplicitRecordCmd) {
+          try {
+            const fbParsed = await classifyTextWith1B(text);
+            const fbLog = applyTriagedItem(fbParsed, chatSourceBase);
+            if (fbLog) {
+              const pill = document.createElement("div");
+              pill.className = "tool-pill";
+              pill.innerHTML = `${ico("bolt", 12)}<span>端侧结构化落盘：${esc(fbLog)}</span>`;
+              bot.box.insertBefore(pill, bot.textSpan);
+              refreshAllViews();
+            }
+          } catch (e) {}
+        }
+        const ans = msg1.content || "已为你妥善处理完毕。";
+        bot.textSpan.textContent = ans;
+        history.push({ role: "user", content: text }, { role: "assistant", content: ans });
+      }
+
+      const sec = ((performance.now() - t0) / 1000).toFixed(2);
+      finalMetaText = `端侧 1B 离线执行 · 0字节外发 · 耗时 ${sec}s`;
+      const meta = document.createElement("div");
+      meta.className = "meta num";
+      meta.textContent = finalMetaText;
+      bot.box.appendChild(meta);
+    }
+
+    if (OS && OS.appendChatHistory) {
+      try { OS.appendChatHistory(botMsgId, "bot", bot.textSpan.textContent || "", finalMetaText || chatTime); } catch (e) {}
+    }
+  } catch (err) {
+    bot.textSpan.textContent = "执行出错: " + err.message;
+  } finally {
+    busy = false;
+    document.getElementById("sendBtn").disabled = false;
+    chatEl.scrollTop = chatEl.scrollHeight;
+  }
+}
+
+// 启动初始化：载入持久化对话锚点 + 刷新四大工作台 + 自动检查待 AI 归档文件
+initChatHistoryFromState();
+refreshAllViews();
+processPendingFiles();
+setInterval(() => {
+  if (document.getElementById("viewFocus").classList.contains("active")) renderFocusView();
+}, 15000);
+</script>
+</body>
+</html>
